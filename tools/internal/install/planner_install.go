@@ -341,7 +341,7 @@ func (pl *Planner) checkOp(op Op) error {
 
 func (pl *Planner) checkLink(src, dst string) error {
 	in := pl.in
-	_, err := fsys.LinkOne(src, dst, true, in.Force || in.overwrites(dst), in.tracked)
+	_, err := fsys.LinkOne(src, dst, true, in.overwrites(dst), in.tracked)
 	if c := linkConflict(err); c != nil {
 		return pl.add(*c)
 	}
@@ -429,11 +429,4 @@ func (pl *Planner) guardRoots(kinds []lockfile.Kind) error {
 
 func (in *Installer) GuardRoots(kinds ...lockfile.Kind) error {
 	return in.newPlanner(false).guardRoots(kinds)
-}
-
-func (in *Installer) Preflight(reg *harness.Registry, domains []string) error {
-	pl := in.newPlanner(false)
-	err := pl.preflight(reg, domains)
-	_ = in.Apply(pl.plan)
-	return err
 }

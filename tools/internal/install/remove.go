@@ -40,7 +40,6 @@ type removeState struct {
 	in      *Installer
 	reg     *harness.Registry
 	want    map[string]bool
-	cli     bool
 	refused []string
 	legacy  []string
 }
@@ -126,8 +125,8 @@ func checkPartOfDomain(t RemoveTarget, plats []platform.ID) error {
 	return nil
 }
 
-func (in *Installer) newRemovePlan(reg *harness.Registry, cli bool) *Plan {
-	st := &removeState{in: in, reg: reg, want: map[string]bool{}, cli: cli}
+func (in *Installer) newRemovePlan(reg *harness.Registry) *Plan {
+	st := &removeState{in: in, reg: reg, want: map[string]bool{}}
 	for _, p := range in.plats() {
 		st.want[string(p)] = true
 	}
@@ -140,7 +139,7 @@ func (in *Installer) RemovePlan(reg *harness.Registry, targets []RemoveTarget) (
 			return nil, err
 		}
 	}
-	p := in.newRemovePlan(reg, true)
+	p := in.newRemovePlan(reg)
 	for _, t := range targets {
 		u := &removeUnit{target: t}
 		if reg != nil {
@@ -153,24 +152,6 @@ func (in *Installer) RemovePlan(reg *harness.Registry, targets []RemoveTarget) (
 		p.Ops = append(p.Ops, Op{Type: OpRemove, Name: t.Name, rm: u})
 	}
 	return p, nil
-}
-
-func (in *Installer) UninstallDomain(reg *harness.Registry, name string) error {
-	if _, ok := reg.Domains[name]; !ok {
-		return fmt.Errorf("unknown domain %q (available: %s)", name, strings.Join(reg.DomainNames(), ", "))
-	}
-	p := in.newRemovePlan(reg, false)
-	p.Ops = []Op{{Type: OpRemove, Name: name, rm: &removeUnit{target: RemoveTarget{Name: name, Domain: true}, harness: true}}}
-	return in.Apply(p)
-}
-
-func (in *Installer) UninstallSkill(reg *harness.Registry, name string) error {
-	if reg.SkillOwner(in.HarnessRoot, name) == "" {
-		return fmt.Errorf("unknown skill %q (see `as-skill list skills`)", name)
-	}
-	p := in.newRemovePlan(reg, false)
-	p.Ops = []Op{{Type: OpRemove, Name: name, rm: &removeUnit{target: RemoveTarget{Name: name}, harness: true}}}
-	return in.Apply(p)
 }
 
 func (p *Plan) Validate() error {
@@ -189,11 +170,9 @@ func (p *Plan) Problems() error {
 
 func (st *removeState) validate(p *Plan) error {
 	in := st.in
-	if st.cli {
-		for _, op := range p.Ops {
-			if err := st.preflight(op.rm.target.Rows); err != nil {
-				return err
-			}
+	for _, op := range p.Ops {
+		if err := st.preflight(op.rm.target.Rows); err != nil {
+			return err
 		}
 	}
 	for _, op := range p.Ops {
@@ -271,21 +250,17 @@ func (in *Installer) applyRemove(p *Plan) error {
 			} else {
 				err = in.uninstallSkill(st.reg, u.target.Name)
 				var pe *PartOfDomainError
-				if st.cli && errors.As(err, &pe) {
+				if errors.As(err, &pe) {
 					err = fmt.Errorf("%s", pe.Error())
 				}
 			}
 			if err != nil {
 				return err
 			}
-			if st.cli {
-				in.sweep(st, u.target.Rows, true)
-			}
+			in.sweep(st, u.target.Rows, true)
 			continue
 		}
-		if st.cli {
-			in.sweep(st, u.target.Rows, false)
-		}
+		in.sweep(st, u.target.Rows, false)
 	}
 	return nil
 }

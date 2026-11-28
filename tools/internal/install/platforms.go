@@ -163,7 +163,7 @@ func (in *Installer) setEntryPlatforms(e lockfile.Entry, plats []string) {
 type gitCache map[string]bool
 
 func (in *Installer) unignored(c gitCache, root string) bool {
-	if in.Mode != lockfile.ModeLink || in.Force || !platform.IsLinkRoot(root) {
+	if in.Mode != lockfile.ModeLink || !platform.IsLinkRoot(root) {
 		return false
 	}
 	ok, done := c[root]
@@ -387,7 +387,7 @@ func (in *Installer) isForeign(dst string) bool {
 	if _, err := os.Lstat(dst); err != nil {
 		return false
 	}
-	if _, ok := in.Lock.Covering(dst); ok || in.Force || in.overwrites(dst) {
+	if _, ok := in.Lock.Covering(dst); ok || in.overwrites(dst) {
 		return false
 	}
 	return true

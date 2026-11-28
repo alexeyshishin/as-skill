@@ -35,7 +35,7 @@ func (in *Installer) rootConflict(c gitCache, root string) *Conflict {
 }
 
 func (in *Installer) guardConflict(c gitCache, dst string) *Conflict {
-	if in.Mode != lockfile.ModeLink || in.Force {
+	if in.Mode != lockfile.ModeLink {
 		return nil
 	}
 	root, ok := in.dstRoot(dst)
@@ -70,7 +70,7 @@ func (in *Installer) tracked(p string) (string, bool) {
 }
 
 func (in *Installer) linkOne(src, dst string) error {
-	prior, err := fsys.LinkOne(src, dst, in.DryRun, in.Force || in.overwrites(dst), in.tracked)
+	prior, err := fsys.LinkOne(src, dst, in.DryRun, in.overwrites(dst), in.tracked)
 	if prior.Tracked && lockfile.Mode(prior.Mode) != lockfile.ModeLink {
 		fmt.Fprintf(in.Stderr(), "as-skill: warning: %s was installed via %q, replacing with a link — mixed channels may cause confusion\n", dst, prior.Mode)
 	}

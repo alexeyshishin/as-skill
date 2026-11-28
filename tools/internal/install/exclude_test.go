@@ -412,7 +412,7 @@ func TestCollectClaudeCopyWithExclusionsReportsForeignItem(t *testing.T) {
 	write(t, filepath.Join(project, ".claude", "skills", "sk2", "mine.md"), "mine", 0o644)
 	in := newInst(root, project, "copy", &lockfile.Lockfile{}, platform.Claude)
 	in.ExcludeSkills = map[string]bool{"alpha/sk2": true}
-	err := in.Preflight(reg, []string{"alpha"})
+	err := in.InstallDomain(reg, "alpha", true)
 	var ce *ConflictError
 	if !errors.As(err, &ce) || ce.Path != filepath.Join(project, ".claude", "skills", "sk") {
 		t.Fatalf("want foreign refusal for sk only, got %v", err)
@@ -441,9 +441,6 @@ func TestOverwriteReplacesOnlyListedPaths(t *testing.T) {
 		var ce *ConflictError
 		if !errors.As(err, &ce) || ce.Path != hook || ce.Reason != ReasonForeign {
 			t.Fatalf("want refusal for %s only, got %v", hook, err)
-		}
-		if in.Force {
-			t.Fatal("overwrite must not set Force")
 		}
 		if fi, err := os.Lstat(rule); err != nil || fi.Mode()&os.ModeSymlink == 0 {
 			t.Fatalf("listed path not replaced: %v", err)
@@ -513,7 +510,7 @@ func TestCollectGuardFailureIsNotIgnoredConflict(t *testing.T) {
 		t.Fatal("collect wrote files")
 	}
 
-	err = in.Preflight(reg, []string{"alpha"})
+	err = in.InstallDomain(reg, "alpha", true)
 	var ce *ConflictError
 	if !errors.As(err, &ce) || ce.Reason != ReasonNotIgnored || !strings.Contains(err.Error(), "is not git-ignored") {
 		t.Fatalf("strict Preflight must still refuse, got %v", err)
