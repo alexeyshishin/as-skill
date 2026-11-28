@@ -25,6 +25,7 @@ PROMPTS="$(jq -r 'select(.type=="user" and (.message.content|type)=="string") | 
 
 SESS_DIR="$ROOT/.claude/sessions"
 mkdir -p "$SESS_DIR"
+find "$SESS_DIR" -type f -mtime +30 -delete 2>/dev/null || true
 DONE="$SESS_DIR/$SESSION_ID.mblogged"
 [ ! -e "$DONE" ] || exit 0
 LOCK="$SESS_DIR/memory-bank-logger.lock"
@@ -39,7 +40,7 @@ Read it and apply the memory-bank skill: update files under .memory-bank/ only w
   cd "$ROOT"
   MEMORY_BANK_LOGGER=1 claude -p "$PROMPT" \
     --permission-mode dontAsk \
-    --allowedTools "Read" "Glob" "Grep" "Edit" "Write" "Skill" \
+    --allowedTools "Read" "Glob" "Grep" "Edit(.memory-bank/**)" "Skill" \
       "Bash(git log *)" "Bash(git show *)" "Bash(git diff *)" "Bash(git status *)" \
       "Bash(git describe *)" "Bash(git rev-parse *)" "Bash(git ls-files *)" \
     --add-dir "$(dirname "$TRANSCRIPT")" \

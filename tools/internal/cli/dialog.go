@@ -506,7 +506,7 @@ func removeSummary(project string, names []string, plats []platform.ID) string {
 
 const (
 	loggerHook    = "memory-bank-logger.sh"
-	loggerWarning = "memory-bank-logger.sh sends the session transcript to the API and spawns a detached acceptEdits `claude -p` session"
+	loggerWarning = "memory-bank-logger.sh sends the session transcript to the API and spawns a detached dontAsk `claude -p` session (edits only in .memory-bank/)"
 )
 
 func hookOptions(pl *addPlan, prev []string) ([]prompt.Option, error) {

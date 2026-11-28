@@ -147,7 +147,7 @@ done -> <P>/.claude
       "mode": "copy",
       "path": "<P>/.claude/hooks",
       "source": "<H>/domains/core/hooks",
-      "sha256": "23ed749a672a4fdb10f43ecdb7aefd28f5aef31f4d0631ff4a5d6187a0c870dc",
+      "sha256": "7bfeea9f9edb4e4417cefbd185e2a08a12cae9c8aa217d64ee838a561ad997f4",
       "platforms": [
         "claude"
       ],
