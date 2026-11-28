@@ -36,7 +36,7 @@ A repository of templates for agents, skills, rules and hooks for AI coding agen
 | [**`docs`**](domains/docs/)         | —                    | README and licenses — `README.md` plus its Russian translation `README_RUS.md` written from the code, a license chosen and copied verbatim, third-party attribution, an AI-slop check of both READMEs, a humanizer for Russian text, and C4 architecture diagrams rendered to SVG from a JSON model; writer/reviewer agents and linters. |
 
 
-`obsidian` is installed only when `OBSIDIAN_VAULT` is set — the path to the vault root (`export OBSIDIAN_VAULT="$HOME/path/to/vault"`, for example in `~/.zshrc`). Without it, `install all` skips the domain with a warning, while an explicit `install domain obsidian` fails with an error. The other domains are always installed.
+`obsidian` is installed only when `OBSIDIAN_VAULT` is set — the path to the vault root (`export OBSIDIAN_VAULT="$HOME/path/to/vault"`, for example in `~/.zshrc`). Without it, `add all` skips the domain with a warning, while an explicit `add obsidian` fails with an error. The other domains are always installed.
 
 ## Repository structure
 

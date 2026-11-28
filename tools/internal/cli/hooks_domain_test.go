@@ -101,9 +101,23 @@ func TestHooksNoDomainDryRunHint(t *testing.T) {
 	}
 }
 
-func TestLegacyParseUnaffectedByDomainFlag(t *testing.T) {
-	pos, o, err := parseInstallArgs([]string{"domains", "code", "--project", "x", "-a", "claude"})
-	if err != nil || len(pos) != 2 || o.project != "x" || len(o.domains) != 0 || o.harnessSet {
+func TestHooksParseDomainFlag(t *testing.T) {
+	pos, o, err := parseHooksArgs([]string{"code", "--project", "x", "-a", "claude", "-d", "a,b"})
+	if err != nil || len(pos) != 1 || o.project != "x" || len(o.domains) != 2 || o.harnessSet {
 		t.Errorf("%v %v %+v", pos, err, o)
+	}
+}
+
+func TestHooksVerbsRefuseHome(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	for _, verb := range []string{"enable", "disable"} {
+		_, err := run(t, "hooks", verb, "all", "-a", "claude", "-p", home)
+		if err == nil || !strings.Contains(err.Error(), "is $HOME") {
+			t.Fatalf("%s: %v", verb, err)
+		}
+		if _, err := os.Lstat(filepath.Join(home, ".claude")); err == nil {
+			t.Fatal("wrote into HOME")
+		}
 	}
 }

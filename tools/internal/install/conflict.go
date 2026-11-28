@@ -22,7 +22,7 @@ type ConflictError struct {
 
 func (e ConflictError) Error() string {
 	if e.Reason == ReasonNotIgnored {
-		return fmt.Sprintf("refusing: %s is not git-ignored; add %s to .gitignore or use --copy (or --force)", e.Path, e.Path)
+		return fmt.Sprintf("refusing: %s is not git-ignored; add %s to .gitignore or use --copy", e.Path, e.Path)
 	}
 	return (&fsys.ForeignError{Path: e.Path}).Error()
 }

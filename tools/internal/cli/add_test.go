@@ -2,7 +2,6 @@ package cli
 
 import (
 	"encoding/json"
-	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -12,35 +11,6 @@ import (
 
 	"claude-harness/tools/internal/lockfile"
 )
-
-func snapshotTree(t *testing.T, root string) map[string]string {
-	t.Helper()
-	out := map[string]string{}
-	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		rel, _ := filepath.Rel(root, p)
-		if rel == "." || rel == lockfile.Path(".") {
-			return nil
-		}
-		switch {
-		case d.Type()&fs.ModeSymlink != 0:
-			tg, _ := os.Readlink(p)
-			out[rel] = "L:" + tg
-		case d.IsDir():
-			out[rel] = "D"
-		default:
-			b, _ := os.ReadFile(p)
-			out[rel] = "F:" + string(b)
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return out
-}
 
 func normLock(t *testing.T, project string) string {
 	t.Helper()
@@ -56,24 +26,6 @@ func normLock(t *testing.T, project string) string {
 	return strings.ReplaceAll(string(b), project, "<P>")
 }
 
-func assertSameInstall(t *testing.T, a, b string) {
-	t.Helper()
-	ta, tb := snapshotTree(t, a), snapshotTree(t, b)
-	for k, v := range ta {
-		if w, ok := tb[strings.ReplaceAll(k, a, b)]; !ok || strings.ReplaceAll(v, a, "<P>") != strings.ReplaceAll(w, b, "<P>") {
-			t.Errorf("tree differs at %s", k)
-		}
-	}
-	for k := range tb {
-		if _, ok := ta[k]; !ok {
-			t.Errorf("only in legacy tree: %s", k)
-		}
-	}
-	if la, lb := normLock(t, a), normLock(t, b); la != lb {
-		t.Errorf("lockfile differs\n--- add ---\n%s\n--- legacy ---\n%s", la, lb)
-	}
-}
-
 func run(t *testing.T, args ...string) (string, error) {
 	t.Helper()
 	return runD(t, testDeps(), args...)
@@ -82,42 +34,6 @@ func run(t *testing.T, args ...string) (string, error) {
 func runD(t *testing.T, d Deps, args ...string) (string, error) {
 	t.Helper()
 	return capture(t, func() error { return Dispatch(args, d) })
-}
-
-func TestAddParityWithLegacyInstall(t *testing.T) {
-	h := realHarness(t)
-	for _, mode := range []string{"", "--copy"} {
-		t.Run("domains"+mode, func(t *testing.T) {
-			a, b := t.TempDir(), t.TempDir()
-			addArgs := []string{"add", "code", "core", "-y", "-p", a, "--harness-root", h}
-			legArgs := []string{"install", "domains", "code", "core", "--project", b, "--harness-root", h}
-			if mode != "" {
-				addArgs, legArgs = append(addArgs, mode), append(legArgs, mode)
-			}
-			if _, err := run(t, addArgs...); err != nil {
-				t.Fatal(err)
-			}
-			if _, err := run(t, legArgs...); err != nil {
-				t.Fatal(err)
-			}
-			assertSameInstall(t, a, b)
-		})
-		t.Run("skill"+mode, func(t *testing.T) {
-			a, b := t.TempDir(), t.TempDir()
-			addArgs := []string{"add", "caveman", "-y", "-p", a, "--harness-root", h}
-			legArgs := []string{"install", "skill", "caveman", "--project", b, "--harness-root", h}
-			if mode != "" {
-				addArgs, legArgs = append(addArgs, mode), append(legArgs, mode)
-			}
-			if _, err := run(t, addArgs...); err != nil {
-				t.Fatal(err)
-			}
-			if _, err := run(t, legArgs...); err != nil {
-				t.Fatal(err)
-			}
-			assertSameInstall(t, a, b)
-		})
-	}
 }
 
 func TestAddAllSkipsGated(t *testing.T) {
@@ -306,10 +222,6 @@ func TestDoctorShowsTableNoDriftAfterMultiDomainCopy(t *testing.T) {
 	}
 	if strings.Contains(out, "DRIFTED") {
 		t.Fatalf("DRIFTED after multi-domain copy:\n%s", out)
-	}
-	st, err := run(t, "status", "-p", p)
-	if err != nil || strings.Contains(st, "doctor:") || !strings.HasPrefix(st, "DOMAIN") {
-		t.Fatalf("status must be table only: %v\n%s", err, st)
 	}
 	if _, err := doctorCmd(t, h, p, "-a", "claude"); err != nil {
 		t.Fatalf("doctor -a: %v", err)

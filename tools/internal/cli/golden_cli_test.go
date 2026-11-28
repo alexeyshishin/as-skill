@@ -458,14 +458,6 @@ func TestGoldenCLI(t *testing.T) {
 		c.run("frobnicate")
 	})
 
-	goldenCase(t, "legacy_install_status", func(c *gcase) {
-		c.run(c.std("install", "domains", "alpha", "beta")...)
-		c.run(c.std("status")...)
-		c.run(c.std("uninstall", "domains", "beta")...)
-		c.run(c.std("status")...)
-		c.tree()
-	})
-
 	goldenCase(t, "remove_kept_still_used", func(c *gcase) {
 		c.run(c.std("add", "alpha", "-y", "-a", "codex,cursor", "--copy")...)
 		c.run(c.std("remove", "alpha", "-y", "-a", "cursor", "--dry-run")...)

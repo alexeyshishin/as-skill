@@ -824,22 +824,19 @@ func TestDialogSummaryNoKeptHintForForeignUntracked(t *testing.T) {
 	}
 }
 
-func TestUnignoredRootsSkippedForCopyAndForce(t *testing.T) {
+func TestUnignoredRootsSkippedForCopy(t *testing.T) {
 	p := gitProject(t, ".cursor", ".codex")
-	if got := unignoredRoots(p, false, false); len(got) == 0 {
+	if got := unignoredRoots(p, false); len(got) == 0 {
 		t.Fatal("baseline: link mode must report unignored roots")
 	}
-	if got := unignoredRoots(p, true, false); len(got) != 0 {
+	if got := unignoredRoots(p, true); len(got) != 0 {
 		t.Errorf("--copy: %v", got)
-	}
-	if got := unignoredRoots(p, false, true); len(got) != 0 {
-		t.Errorf("--force: %v", got)
 	}
 }
 
-func TestDialogPlatformListNoUnignoredNoteUnderCopyAndForce(t *testing.T) {
+func TestDialogPlatformListNoUnignoredNoteUnderCopy(t *testing.T) {
 	h := realHarness(t)
-	for _, flag := range []string{"--copy", "--force"} {
+	for _, flag := range []string{"--copy"} {
 		t.Run(flag, func(t *testing.T) {
 			p := gitProject(t)
 			ans := fullAnswers(p)

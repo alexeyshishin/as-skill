@@ -124,11 +124,11 @@ func TestDetectPlatforms(t *testing.T) {
 }
 
 func TestParseAddArgs(t *testing.T) {
-	o, err := parseAddArgs("add", []string{"git", "-a", "claude,codex", "--agent=cursor", "--platform", "opencode", "-p", "x", "--copy", "-y", "--dry-run", "--force", "--harness-root", "h", "core"})
+	o, err := parseAddArgs("add", []string{"git", "-a", "claude,codex", "--agent=cursor", "-a", "opencode", "-p", "x", "--copy", "-y", "--dry-run", "--harness-root", "h", "core"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(o.names, []string{"git", "core"}) || len(o.agents) != 3 || !o.projectSet || !o.copy || !o.yes || !o.dryRun || !o.force || o.harnessRoot != "h" {
+	if !reflect.DeepEqual(o.names, []string{"git", "core"}) || len(o.agents) != 3 || !o.projectSet || !o.copy || !o.yes || !o.dryRun || o.harnessRoot != "h" {
 		t.Fatalf("%+v", o)
 	}
 	if _, err := parseAddArgs("add", []string{"--bogus"}); err == nil {

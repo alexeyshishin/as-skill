@@ -20,7 +20,7 @@ func runHooks(args []string, d Deps) error {
 	if verb != "enable" && verb != "disable" {
 		return fmt.Errorf("unknown hooks verb %q (want enable|disable)", verb)
 	}
-	positionals, opts, err := parseInstallArgs(args[1:])
+	positionals, opts, err := parseHooksArgs(args[1:])
 	if err != nil {
 		return err
 	}
@@ -31,7 +31,7 @@ func runHooks(args []string, d Deps) error {
 	if err != nil {
 		return err
 	}
-	projectRoot, err := resolveLegacyProject(opts.project)
+	projectRoot, err := resolveProject(opts.project)
 	if err != nil {
 		return err
 	}
@@ -55,7 +55,7 @@ func runHooks(args []string, d Deps) error {
 	return nil
 }
 
-func runHooksDomain(in *install.Installer, verb string, names []string, opts installOpts, plats []platform.ID, d Deps) error {
+func runHooksDomain(in *install.Installer, verb string, names []string, opts hooksOpts, plats []platform.ID, d Deps) error {
 	ios := d.IO
 	root := ""
 	if opts.harnessSet {

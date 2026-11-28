@@ -60,7 +60,7 @@ func TestListPlatformsMatrix(t *testing.T) {
 }
 
 func TestUnknownPlatformFailsListingValid(t *testing.T) {
-	err := runCLI([]string{"install", "all", "--platform", "vim", "--project", t.TempDir()})
+	err := runCLI([]string{"add", "all", "-y", "-a", "vim", "--project", t.TempDir()})
 	if err == nil || !strings.Contains(err.Error(), "claude, codex, cursor, opencode") {
 		t.Fatalf("got %v", err)
 	}
@@ -76,7 +76,7 @@ func TestHooksVerbDryRunAndOpenCode(t *testing.T) {
 		t.Fatal(err)
 	}
 	out, err := capture(t, func() error {
-		return runCLI([]string{"hooks", "enable", "gate", "--platform", "codex", "--project", project, "--dry-run"})
+		return runCLI([]string{"hooks", "enable", "gate", "-a", "codex", "--project", project, "--dry-run"})
 	})
 	if err != nil || !strings.Contains(out, "would register") {
 		t.Fatalf("dry-run: %v\n%s", err, out)
@@ -85,7 +85,7 @@ func TestHooksVerbDryRunAndOpenCode(t *testing.T) {
 		t.Fatal("dry-run wrote file")
 	}
 	out, err = capture(t, func() error {
-		return runCLI([]string{"hooks", "enable", "all", "--platform", "codex", "--project", project})
+		return runCLI([]string{"hooks", "enable", "all", "-a", "codex", "--project", project})
 	})
 	if err != nil || strings.Contains(out, "UNVERIFIED") || !strings.Contains(out, "/hooks") {
 		t.Fatalf("enable: %v\n%s", err, out)
@@ -94,7 +94,7 @@ func TestHooksVerbDryRunAndOpenCode(t *testing.T) {
 		t.Fatal("codex enable did not write hooks.json")
 	}
 	out, err = capture(t, func() error {
-		return runCLI([]string{"hooks", "enable", "all", "--platform", "opencode", "--project", project})
+		return runCLI([]string{"hooks", "enable", "all", "-a", "opencode", "--project", project})
 	})
 	if err != nil || !strings.Contains(out, "unsupported") {
 		t.Fatalf("opencode: %v\n%s", err, out)
@@ -103,7 +103,7 @@ func TestHooksVerbDryRunAndOpenCode(t *testing.T) {
 
 func installPlatforms(t *testing.T, harness, project string, extra ...string) {
 	t.Helper()
-	args := append([]string{"install", "domain", "testdomain", "--harness-root", harness, "--project", project}, extra...)
+	args := append([]string{"add", "testdomain", "-y", "--harness-root", harness, "--project", project}, extra...)
 	if _, err := capture(t, func() error { return runCLI(args) }); err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +117,7 @@ func doctorCmd(t *testing.T, harness, project string, extra ...string) (string, 
 func TestDoctorStaleAndDrifted(t *testing.T) {
 	harness, agentSrc := agentHarness(t)
 	project := t.TempDir()
-	installPlatforms(t, harness, project, "--platform", "codex", "--copy")
+	installPlatforms(t, harness, project, "-a", "codex", "--copy")
 	out, err := doctorCmd(t, harness, project)
 	if err != nil {
 		t.Fatalf("clean doctor failed: %v\n%s", err, out)
@@ -143,7 +143,7 @@ func TestDoctorStaleAndDrifted(t *testing.T) {
 func TestDoctorDuplicateSkillIsWarningOnly(t *testing.T) {
 	harness, _ := agentHarness(t)
 	project := t.TempDir()
-	installPlatforms(t, harness, project, "--platform", "claude,codex,cursor", "--copy")
+	installPlatforms(t, harness, project, "-a", "claude,codex,cursor", "--copy")
 	out, err := doctorCmd(t, harness, project)
 	if err != nil {
 		t.Fatalf("warnings must not fail doctor: %v\n%s", err, out)
@@ -153,26 +153,26 @@ func TestDoctorDuplicateSkillIsWarningOnly(t *testing.T) {
 	}
 }
 
-func TestStatusPlatformFilterAndColumn(t *testing.T) {
+func TestDoctorPlatformFilterAndColumn(t *testing.T) {
 	harness, _ := agentHarness(t)
 	project := t.TempDir()
-	installPlatforms(t, harness, project, "--platform", "codex,cursor", "--copy")
-	out, err := capture(t, func() error { return runCLI([]string{"status", "--project", project}) })
+	installPlatforms(t, harness, project, "-a", "codex,cursor", "--copy")
+	out, err := doctorCmd(t, harness, project)
 	if err != nil || !strings.Contains(out, "PLATFORMS") || !strings.Contains(out, "codex,cursor") {
-		t.Fatalf("status: %v\n%s", err, out)
+		t.Fatalf("doctor: %v\n%s", err, out)
 	}
-	out, err = capture(t, func() error { return runCLI([]string{"status", "--project", project, "--platform", "cursor"}) })
+	out, err = doctorCmd(t, harness, project, "-a", "cursor")
 	if err != nil || strings.Contains(out, ".codex/agents") || !strings.Contains(out, ".cursor/agents") {
-		t.Fatalf("filtered status: %v\n%s", err, out)
+		t.Fatalf("filtered doctor: %v\n%s", err, out)
 	}
 }
 
-func TestUninstallPlatformFlag(t *testing.T) {
+func TestRemovePlatformFlag(t *testing.T) {
 	harness, _ := agentHarness(t)
 	project := t.TempDir()
-	installPlatforms(t, harness, project, "--platform", "codex,cursor", "--copy")
+	installPlatforms(t, harness, project, "-a", "codex,cursor", "--copy")
 	if _, err := capture(t, func() error {
-		return runCLI([]string{"uninstall", "domain", "testdomain", "--harness-root", harness, "--project", project, "--platform", "cursor"})
+		return runCLI([]string{"remove", "testdomain", "-y", "--harness-root", harness, "--project", project, "-a", "cursor"})
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -205,7 +205,7 @@ func TestLintAgentNames(t *testing.T) {
 func TestDoctorUnverifiedFiresForNonClaude(t *testing.T) {
 	harness, _ := agentHarness(t)
 	project := t.TempDir()
-	installPlatforms(t, harness, project, "--platform", "cursor", "--copy")
+	installPlatforms(t, harness, project, "-a", "cursor", "--copy")
 	out, err := doctorCmd(t, harness, project)
 	if err != nil {
 		t.Fatalf("warnings must not fail doctor: %v\n%s", err, out)
@@ -213,7 +213,7 @@ func TestDoctorUnverifiedFiresForNonClaude(t *testing.T) {
 	if !strings.Contains(out, "UNVERIFIED") || !strings.Contains(out, "cursor hooks capability is unverified") {
 		t.Fatalf("no UNVERIFIED warning:\n%s", out)
 	}
-	for _, args := range [][]string{{"--copy"}, {"--platform", "codex", "--copy"}} {
+	for _, args := range [][]string{{"--copy"}, {"-a", "codex", "--copy"}} {
 		verified := t.TempDir()
 		installPlatforms(t, harness, verified, args...)
 		out, _ = doctorCmd(t, harness, verified)
@@ -226,7 +226,7 @@ func TestDoctorUnverifiedFiresForNonClaude(t *testing.T) {
 func TestDoctorCodexHooksTrustWarning(t *testing.T) {
 	harness, _ := agentHarness(t)
 	project := t.TempDir()
-	installPlatforms(t, harness, project, "--platform", "codex", "--copy")
+	installPlatforms(t, harness, project, "-a", "codex", "--copy")
 	out, _ := doctorCmd(t, harness, project)
 	if strings.Contains(out, "need trust") {
 		t.Fatalf("unexpected trust warning:\n%s", out)

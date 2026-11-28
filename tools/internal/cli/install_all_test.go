@@ -35,11 +35,11 @@ func sameContent(t *testing.T, got, want string) {
 	}
 }
 
-func TestInstallAllCopyAllPlatforms(t *testing.T) {
+func TestAddAllCopyAllPlatforms(t *testing.T) {
 	harness := realHarness(t)
 	t.Setenv("OBSIDIAN_VAULT", t.TempDir())
 	project := t.TempDir()
-	args := []string{"install", "all", "--copy", "--platform", "claude,codex,cursor,opencode", "--harness-root", harness, "--project", project}
+	args := []string{"add", "all", "--copy", "-y", "-a", "claude,codex,cursor,opencode", "--harness-root", harness, "--project", project}
 	if _, err := capture(t, func() error { return runCLI(args) }); err != nil {
 		t.Fatal(err)
 	}
@@ -88,14 +88,14 @@ func TestInstallAllCopyAllPlatforms(t *testing.T) {
 	}
 }
 
-func TestInstallLinkReferencesResolve(t *testing.T) {
+func TestAddLinkReferencesResolve(t *testing.T) {
 	harness := realHarness(t)
 	project := t.TempDir()
 	gitInitDir(t, project)
 	if err := os.WriteFile(filepath.Join(project, ".gitignore"), []byte(".agents\n.codex\n.cursor\n.opencode\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	args := []string{"install", "domains", "git", "code", "--platform", "claude,codex", "--harness-root", harness, "--project", project}
+	args := []string{"add", "git", "code", "-y", "-a", "claude,codex", "--harness-root", harness, "--project", project}
 	if _, err := capture(t, func() error { return runCLI(args) }); err != nil {
 		t.Fatal(err)
 	}

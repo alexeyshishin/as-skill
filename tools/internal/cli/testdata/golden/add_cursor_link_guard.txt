@@ -2,8 +2,8 @@
 == stdout ==
 == stderr ==
 == result ==
-refusing: .agents is not git-ignored; add .agents to .gitignore or use --copy (or --force)
-refusing: .cursor is not git-ignored; add .cursor to .gitignore or use --copy (or --force)
+refusing: .agents is not git-ignored; add .agents to .gitignore or use --copy
+refusing: .cursor is not git-ignored; add .cursor to .gitignore or use --copy
 hint: pass -a claude to install for claude only, --copy to install a snapshot, or git-ignore the roots (nothing written)
 == combined ==
 
@@ -11,8 +11,8 @@ hint: pass -a claude to install for claude only, --copy to install a snapshot, o
 == stdout ==
 == stderr ==
 == result ==
-refusing: .agents is not git-ignored; add .agents to .gitignore or use --copy (or --force)
-refusing: .cursor is not git-ignored; add .cursor to .gitignore or use --copy (or --force)
+refusing: .agents is not git-ignored; add .agents to .gitignore or use --copy
+refusing: .cursor is not git-ignored; add .cursor to .gitignore or use --copy
 hint: pass -a claude to install for claude only, --copy to install a snapshot, or git-ignore the roots (nothing written)
 == combined ==
 

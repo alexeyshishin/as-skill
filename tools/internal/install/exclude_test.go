@@ -359,7 +359,7 @@ func TestCollectGathersConflictsWithoutWritingOrPrinting(t *testing.T) {
 					t.Fatalf("duplicate conflict %s", c.Path)
 				}
 				paths[c.Path] = true
-				if want := c.Path + " exists, not tracked by as-skill, use --force"; c.Error() != want {
+				if want := c.Path + " exists, not tracked by as-skill"; c.Error() != want {
 					t.Fatalf("text = %q, want %q", c.Error(), want)
 				}
 			}
@@ -504,7 +504,7 @@ func TestCollectGuardFailureIsNotIgnoredConflict(t *testing.T) {
 		if c.Reason != ReasonNotIgnored {
 			t.Fatalf("reason = %q", c.Reason)
 		}
-		want := "refusing: " + c.Path + " is not git-ignored; add " + c.Path + " to .gitignore or use --copy (or --force)"
+		want := "refusing: " + c.Path + " is not git-ignored; add " + c.Path + " to .gitignore or use --copy"
 		if c.Error() != want {
 			t.Fatalf("text = %q, want %q", c.Error(), want)
 		}

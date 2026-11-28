@@ -11,7 +11,7 @@ type ForeignError struct {
 }
 
 func (e *ForeignError) Error() string {
-	return fmt.Sprintf("%s exists, not tracked by as-skill, use --force", e.Path)
+	return fmt.Sprintf("%s exists, not tracked by as-skill", e.Path)
 }
 
 type Prior struct {

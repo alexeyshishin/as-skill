@@ -145,9 +145,9 @@ func allPlatformOptions(selected map[platform.ID]bool, note string, unignored ma
 	return opts
 }
 
-func unignoredRoots(project string, copyMode, force bool) map[platform.ID]string {
+func unignoredRoots(project string, copyMode bool) map[platform.ID]string {
 	out := map[platform.ID]string{}
-	if copyMode || force {
+	if copyMode {
 		return out
 	}
 	for _, id := range platform.IDs() {
@@ -165,7 +165,7 @@ func unignoredRoots(project string, copyMode, force bool) map[platform.ID]string
 	return out
 }
 
-func askPlatforms(p prompt.Prompter, project string, copyMode, force bool, detected []platform.ID, real bool, prev []platform.ID) ([]platform.ID, error) {
+func askPlatforms(p prompt.Prompter, project string, copyMode bool, detected []platform.ID, real bool, prev []platform.ID) ([]platform.ID, error) {
 	sel := map[platform.ID]bool{}
 	for _, id := range detected {
 		sel[id] = true
@@ -180,7 +180,7 @@ func askPlatforms(p prompt.Prompter, project string, copyMode, force bool, detec
 	if real {
 		note = "detected"
 	}
-	got, err := p.MultiSelect("platforms", "Platforms", allPlatformOptions(sel, note, unignoredRoots(project, copyMode, force)), func(s []string) error {
+	got, err := p.MultiSelect("platforms", "Platforms", allPlatformOptions(sel, note, unignoredRoots(project, copyMode)), func(s []string) error {
 		if len(s) == 0 {
 			return errors.New("select at least one platform")
 		}
@@ -316,7 +316,7 @@ func addDialog(opts addOpts, d Deps) (*addPlan, error) {
 				rawPlats = pl.plats
 				return false, err
 			}
-			if pl.plats, err = askPlatforms(p, pl.project, opts.copy, opts.force, det, len(src) > 0, prevPlats); err != nil {
+			if pl.plats, err = askPlatforms(p, pl.project, opts.copy, det, len(src) > 0, prevPlats); err != nil {
 				return true, err
 			}
 			prevPlats, rawPlats = pl.plats, pl.plats

@@ -15,8 +15,10 @@ func TestParseAddArgsTable(t *testing.T) {
 	}{
 		{name: "interspersed", verb: "add", args: []string{"git", "-y", "core", "-p", "x"}, want: addOpts{verb: "add", names: []string{"git", "core"}, project: "x", projectSet: true, yes: true}},
 		{name: "equals long", verb: "add", args: []string{"--project=x", "--agent=codex", "git"}, want: addOpts{verb: "add", names: []string{"git"}, project: "x", projectSet: true, agents: []string{"codex"}}},
-		{name: "repeat agents raw", verb: "add", args: []string{"-a", "claude,codex", "--platform", "cursor", "-a", "all"}, want: addOpts{verb: "add", project: ".", agents: []string{"claude,codex", "cursor", "all"}}},
-		{name: "hidden flags", verb: "add", args: []string{"--force", "--harness-root", "h"}, want: addOpts{verb: "add", project: ".", force: true, harnessRoot: "h"}},
+		{name: "repeat agents raw", verb: "add", args: []string{"-a", "claude,codex", "-a", "cursor", "-a", "all"}, want: addOpts{verb: "add", project: ".", agents: []string{"claude,codex", "cursor", "all"}}},
+		{name: "hidden flags", verb: "add", args: []string{"--harness-root", "h"}, want: addOpts{verb: "add", project: ".", harnessRoot: "h"}},
+		{name: "platform removed", verb: "add", args: []string{"--platform", "x"}, wantErr: `unknown flag "--platform"`},
+		{name: "force removed", verb: "add", args: []string{"--force"}, wantErr: `unknown flag "--force"`},
 		{name: "help short", verb: "add", args: []string{"-h"}, want: addOpts{verb: "add", project: ".", help: true}},
 		{name: "help long remove", verb: "remove", args: []string{"--help"}, want: addOpts{verb: "remove", project: ".", help: true}},
 		{name: "dry run copy", verb: "add", args: []string{"--dry-run", "--copy", "x"}, want: addOpts{verb: "add", names: []string{"x"}, project: ".", dryRun: true, copy: true}},
@@ -53,22 +55,24 @@ func TestParseAddArgsTable(t *testing.T) {
 	}
 }
 
-func TestParseInstallArgsTable(t *testing.T) {
+func TestParseHooksArgsTable(t *testing.T) {
 	cases := []struct {
 		name    string
 		args    []string
 		wantPos []string
-		want    installOpts
+		want    hooksOpts
 		wantErr string
 	}{
-		{name: "defaults", args: []string{"code"}, wantPos: []string{"code"}, want: installOpts{project: ".", harnessRoot: "."}},
-		{name: "interspersed", args: []string{"--copy", "code", "-p", "x", "git"}, wantPos: []string{"code", "git"}, want: installOpts{project: "x", harnessRoot: ".", copy: true}},
-		{name: "domain lists", args: []string{"-d", "a, b,,c", "--domain=d"}, want: installOpts{project: ".", harnessRoot: ".", domains: []string{"a", "b", "c", "d"}}},
-		{name: "harness root set", args: []string{"--harness-root", "h"}, want: installOpts{project: ".", harnessRoot: "h", harnessSet: true}},
-		{name: "platform aliases", args: []string{"--platform=codex", "--agent", "cursor", "-a", "claude"}, want: installOpts{project: ".", harnessRoot: ".", platforms: []string{"codex", "cursor", "claude"}}},
-		{name: "dry run force", args: []string{"--dry-run", "--force"}, want: installOpts{project: ".", harnessRoot: ".", dryRun: true, force: true}},
-		{name: "agent all", args: []string{"-a", "all"}, want: installOpts{project: ".", harnessRoot: ".", platforms: []string{"all"}}},
-		{name: "agent list raw", args: []string{"-a", "claude,codex"}, want: installOpts{project: ".", harnessRoot: ".", platforms: []string{"claude,codex"}}},
+		{name: "defaults", args: []string{"code"}, wantPos: []string{"code"}, want: hooksOpts{project: ".", harnessRoot: "."}},
+		{name: "interspersed", args: []string{"--dry-run", "code", "-p", "x", "git"}, wantPos: []string{"code", "git"}, want: hooksOpts{project: "x", harnessRoot: ".", dryRun: true}},
+		{name: "domain lists", args: []string{"-d", "a, b,,c", "--domain=d"}, want: hooksOpts{project: ".", harnessRoot: ".", domains: []string{"a", "b", "c", "d"}}},
+		{name: "harness root set", args: []string{"--harness-root", "h"}, want: hooksOpts{project: ".", harnessRoot: "h", harnessSet: true}},
+		{name: "agent repeat", args: []string{"--agent=codex", "--agent", "cursor", "-a", "claude"}, want: hooksOpts{project: ".", harnessRoot: ".", platforms: []string{"codex", "cursor", "claude"}}},
+		{name: "force removed", args: []string{"--force"}, wantErr: `unknown flag "--force"`},
+		{name: "copy removed", args: []string{"--copy"}, wantErr: `unknown flag "--copy"`},
+		{name: "platform removed", args: []string{"--platform", "x"}, wantErr: `unknown flag "--platform"`},
+		{name: "agent all", args: []string{"-a", "all"}, want: hooksOpts{project: ".", harnessRoot: ".", platforms: []string{"all"}}},
+		{name: "agent list raw", args: []string{"-a", "claude,codex"}, want: hooksOpts{project: ".", harnessRoot: ".", platforms: []string{"claude,codex"}}},
 		{name: "yes is unknown", args: []string{"-y"}, wantErr: `unknown flag "-y"`},
 		{name: "help is unknown", args: []string{"--help"}, wantErr: `unknown flag "--help"`},
 		{name: "short help is unknown", args: []string{"x", "-h"}, wantErr: `unknown flag "-h"`},
@@ -78,7 +82,7 @@ func TestParseInstallArgsTable(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			pos, got, err := parseInstallArgs(c.args)
+			pos, got, err := parseHooksArgs(c.args)
 			if c.wantErr != "" {
 				if err == nil || err.Error() != c.wantErr {
 					t.Fatalf("err = %v, want %q", err, c.wantErr)
@@ -95,17 +99,18 @@ func TestParseInstallArgsTable(t *testing.T) {
 	}
 }
 
-func TestParseStatusArgsTable(t *testing.T) {
+func TestParseDoctorArgsTable(t *testing.T) {
 	cases := []struct {
 		name    string
 		args    []string
-		want    statusOpts
+		want    doctorOpts
 		wantErr string
 	}{
-		{name: "defaults", want: statusOpts{project: "."}},
-		{name: "all flags", args: []string{"-p", "x", "--harness-root=h", "-a", "codex", "--platform", "cursor"}, want: statusOpts{project: "x", harnessRoot: "h", platforms: []string{"codex", "cursor"}}},
-		{name: "agent all", args: []string{"-a", "all"}, want: statusOpts{project: ".", platforms: []string{"all"}}},
-		{name: "agent list raw", args: []string{"-a", "claude,codex"}, want: statusOpts{project: ".", platforms: []string{"claude,codex"}}},
+		{name: "defaults", want: doctorOpts{project: "."}},
+		{name: "all flags", args: []string{"-p", "x", "--harness-root=h", "-a", "codex", "-a", "cursor"}, want: doctorOpts{project: "x", harnessRoot: "h", platforms: []string{"codex", "cursor"}}},
+		{name: "agent all", args: []string{"-a", "all"}, want: doctorOpts{project: ".", platforms: []string{"all"}}},
+		{name: "agent list raw", args: []string{"-a", "claude,codex"}, want: doctorOpts{project: ".", platforms: []string{"claude,codex"}}},
+		{name: "platform removed", args: []string{"--platform", "x"}, wantErr: `unknown flag "--platform"`},
 		{name: "positional rejected", args: []string{"x"}, wantErr: `unknown flag "x"`},
 		{name: "unknown", args: []string{"--dry-run"}, wantErr: `unknown flag "--dry-run"`},
 		{name: "help unknown", args: []string{"-h"}, wantErr: `unknown flag "-h"`},
@@ -114,7 +119,7 @@ func TestParseStatusArgsTable(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			got, err := parseStatusArgs(c.args)
+			got, err := parseDoctorArgs(c.args)
 			if c.wantErr != "" {
 				if err == nil || err.Error() != c.wantErr {
 					t.Fatalf("err = %v, want %q", err, c.wantErr)

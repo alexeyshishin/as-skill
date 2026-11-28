@@ -54,7 +54,7 @@ func conflictsError(cs []install.ConflictError) error {
 func (pl *addPlan) newInstaller(opts addOpts) *install.Installer {
 	return &install.Installer{
 		HarnessRoot: pl.harness, ProjectRoot: pl.project,
-		DryRun: opts.dryRun, Force: opts.force, Mode: pl.mode, Lock: pl.lock, Platforms: pl.plats,
+		DryRun: opts.dryRun, Mode: pl.mode, Lock: pl.lock, Platforms: pl.plats,
 		ExcludeSkills: pl.exclude, Overwrite: pl.overwrite,
 	}
 }

@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"claude-harness/tools/internal/platform"
+
 	"github.com/spf13/pflag"
 )
 
@@ -21,7 +23,6 @@ type addOpts struct {
 	copy        bool
 	yes         bool
 	dryRun      bool
-	force       bool
 	help        bool
 }
 
@@ -47,11 +48,6 @@ func newFlagSet() *pflag.FlagSet {
 	fs.Usage = func() {}
 	fs.SortFlags = false
 	return fs
-}
-
-func hiddenAlias(fs *pflag.FlagSet, name string, target *[]string) {
-	fs.Var(listValue{target}, name, "")
-	_ = fs.MarkHidden(name)
 }
 
 func parseFlags(fs *pflag.FlagSet, args []string) ([]string, error) {
@@ -110,15 +106,12 @@ func parseAddArgs(verb string, args []string) (addOpts, error) {
 	opts := addOpts{verb: verb, project: "."}
 	fs := newFlagSet()
 	fs.VarP(listValue{&opts.agents}, "agent", "a", "")
-	hiddenAlias(fs, "platform", &opts.agents)
 	fs.StringVarP(&opts.project, "project", "p", ".", "")
 	fs.StringVar(&opts.harnessRoot, "harness-root", "", "")
 	_ = fs.MarkHidden("harness-root")
 	fs.BoolVar(&opts.copy, "copy", false, "")
 	fs.BoolVarP(&opts.yes, "yes", "y", false, "")
 	fs.BoolVar(&opts.dryRun, "dry-run", false, "")
-	fs.BoolVar(&opts.force, "force", false, "")
-	_ = fs.MarkHidden("force")
 	fs.BoolVarP(&opts.help, "help", "h", false, "")
 	names, err := parseFlags(fs, args)
 	if err != nil {
@@ -165,17 +158,6 @@ func resolveProjectDir(p string) (string, error) {
 	return abs, nil
 }
 
-func resolveLegacyProject(p string) (string, error) {
-	abs, err := filepath.Abs(p)
-	if err != nil {
-		return "", err
-	}
-	if err := refuseHome(abs); err != nil {
-		return "", err
-	}
-	return abs, nil
-}
-
 func refuseHome(abs string) error {
 	if home, err := os.UserHomeDir(); err == nil && sameDir(abs, home) {
 		return fmt.Errorf("project %s is $HOME; global scope is not supported — pass a project directory with -p", abs)
@@ -215,4 +197,82 @@ func gateError(o addOpts) error {
 	}
 	fmt.Fprintf(&b, "example: as-skill %s code core -p <path> -y", o.verb)
 	return fmt.Errorf("%s", b.String())
+}
+
+type hooksOpts struct {
+	project     string
+	harnessRoot string
+	dryRun      bool
+	platforms   []string
+	domains     []string
+	harnessSet  bool
+}
+
+func parseHooksArgs(args []string) ([]string, hooksOpts, error) {
+	opts := hooksOpts{project: ".", harnessRoot: "."}
+	var domains []string
+	fs := newFlagSet()
+	fs.StringVarP(&opts.project, "project", "p", ".", "")
+	fs.StringVar(&opts.harnessRoot, "harness-root", ".", "")
+	fs.VarP(listValue{&opts.platforms}, "agent", "a", "")
+	fs.VarP(listValue{&domains}, "domain", "d", "")
+	fs.BoolVar(&opts.dryRun, "dry-run", false, "")
+	positionals, err := parseFlags(fs, args)
+	if err != nil {
+		return nil, opts, err
+	}
+	opts.harnessSet = fs.Changed("harness-root")
+	for _, v := range domains {
+		for _, d := range strings.Split(v, ",") {
+			if d = strings.TrimSpace(d); d != "" {
+				opts.domains = append(opts.domains, d)
+			}
+		}
+	}
+	return positionals, opts, nil
+}
+
+type doctorOpts struct {
+	project     string
+	harnessRoot string
+	platforms   []string
+}
+
+func parseDoctorArgs(args []string) (doctorOpts, error) {
+	opts := doctorOpts{project: "."}
+	fs := newFlagSet()
+	fs.StringVarP(&opts.project, "project", "p", ".", "")
+	fs.StringVar(&opts.harnessRoot, "harness-root", "", "")
+	fs.VarP(listValue{&opts.platforms}, "agent", "a", "")
+	positionals, err := parseFlags(fs, args)
+	if err != nil {
+		return opts, err
+	}
+	if len(positionals) > 0 {
+		return opts, fmt.Errorf("unknown flag %q", positionals[0])
+	}
+	return opts, nil
+}
+
+func parseListArgs(args []string) (project, harnessRoot string, pos []string, err error) {
+	fs := newFlagSet()
+	fs.StringVarP(&project, "project", "p", ".", "")
+	fs.StringVar(&harnessRoot, "harness-root", "", "")
+	pos, err = parseFlags(fs, args)
+	return project, harnessRoot, pos, err
+}
+
+func platformFilter(vals []string) ([]string, error) {
+	if len(vals) == 0 {
+		return nil, nil
+	}
+	ids, err := platform.ParsePlatforms(vals)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]string, len(ids))
+	for i, id := range ids {
+		out[i] = string(id)
+	}
+	return out, nil
 }
