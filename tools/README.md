@@ -86,7 +86,7 @@ Hidden from help: `install domain|domains|all|skill ...`, `uninstall ...`, `stat
 
 ## Packages
 
-`internal/`: `cli` (dispatcher, flag parsing on `spf13/pflag`; imports `doctor`, `harness`, `install`, `lint`, `fsys`, `iostreams`, `lockfile`, `platform`, `prompt` directly); `doctor`, `lint`, `install` build on `harness`; `install` also on `render` and `hookcfg`; `render` imports `lockfile` and `platform`, `hookcfg` — only `platform`; `harness` — `frontmatter`, `fsys`, `lockfile`; the leaves are `platform`, `lockfile`, `fsys`, `frontmatter`, `iostreams`; plus `hooktest` (hook tests).
+`internal/`: `cli` (dispatcher, flag parsing on `spf13/pflag`; imports `doctor`, `harness`, `install`, `lint`, `fsys`, `iostreams`, `lockfile`, `platform`, `prompt`, `prompt/tui` directly); `doctor`, `lint`, `install` build on `harness`; `install` also on `render` and `hookcfg`; `render` imports `lockfile` and `platform`, `hookcfg` — only `platform`; `harness` — `frontmatter`, `fsys`, `lockfile`; the leaves are `platform`, `lockfile`, `fsys`, `frontmatter`, `iostreams`; plus `hooktest` (hook tests).
 
 ## Flags
 

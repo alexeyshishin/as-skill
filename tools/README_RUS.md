@@ -87,7 +87,7 @@ as-skill remove code -p <path> -y                    # снять
 
 ## Пакеты
 
-`internal/`: `cli` (диспетчер, разбор флагов на `spf13/pflag`; напрямую импортирует `doctor`, `harness`, `install`, `lint`, `fsys`, `iostreams`, `lockfile`, `platform`, `prompt`); `doctor`, `lint`, `install` опираются на `harness`; `install` ещё на `render` и `hookcfg`; `render` импортирует `lockfile` и `platform`, `hookcfg` — только `platform`; `harness` — `frontmatter`, `fsys`, `lockfile`; листья `platform`, `lockfile`, `fsys`, `frontmatter`, `iostreams`; плюс `hooktest` (тесты хуков).
+`internal/`: `cli` (диспетчер, разбор флагов на `spf13/pflag`; напрямую импортирует `doctor`, `harness`, `install`, `lint`, `fsys`, `iostreams`, `lockfile`, `platform`, `prompt`, `prompt/tui`); `doctor`, `lint`, `install` опираются на `harness`; `install` ещё на `render` и `hookcfg`; `render` импортирует `lockfile` и `platform`, `hookcfg` — только `platform`; `harness` — `frontmatter`, `fsys`, `lockfile`; листья `platform`, `lockfile`, `fsys`, `frontmatter`, `iostreams`; плюс `hooktest` (тесты хуков).
 
 ## Флаги
 
