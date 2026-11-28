@@ -1,8 +1,6 @@
 package cli
 
 import (
-	"bytes"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,107 +9,61 @@ import (
 	"claude-harness/tools/internal/lint"
 )
 
-func capture(t *testing.T, fn func() error) (string, error) {
-	t.Helper()
-	old := os.Stdout
-	r, w, err := os.Pipe()
+func findingsText(fs []lint.Finding) string {
+	var out []string
+	for _, f := range fs {
+		out = append(out, f.String())
+	}
+	return strings.Join(out, "\n")
+}
+
+func TestDoctorShowsTableNoDriftAfterMultiDomainCopy(t *testing.T) {
+	h := realHarness(t)
+	p := t.TempDir()
+	if _, err := run(t, "add", "code", "git", "core", "--copy", "-y", "-p", p, "--harness-root", h); err != nil {
+		t.Fatal(err)
+	}
+	out, err := doctorCmd(t, h, p)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("doctor failed: %v\n%s", err, out)
 	}
-	os.Stdout = w
-	done := make(chan string)
-	go func() {
-		var b bytes.Buffer
-		_, _ = io.Copy(&b, r)
-		done <- b.String()
-	}()
-	runErr := fn()
-	w.Close()
-	os.Stdout = old
-	return <-done, runErr
+	if !strings.HasPrefix(out, "DOMAIN") {
+		t.Fatalf("table must come first:\n%s", out)
+	}
+	if strings.Contains(out, "DRIFTED") {
+		t.Fatalf("DRIFTED after multi-domain copy:\n%s", out)
+	}
+	if _, err := doctorCmd(t, h, p, "-a", "claude"); err != nil {
+		t.Fatalf("doctor -a: %v", err)
+	}
 }
 
-func agentHarness(t *testing.T) (harness, agentSrc string) {
-	t.Helper()
-	harness, _ = fakeHarnessWithSkill(t)
-	agentSrc = filepath.Join(harness, "domains", "testdomain", "agents", "helper.md")
-	if err := os.MkdirAll(filepath.Dir(agentSrc), 0o755); err != nil {
+func TestDoctorBadExplicitHarnessRootErrors(t *testing.T) {
+	h := realHarness(t)
+	p := t.TempDir()
+	if _, err := run(t, "add", "git", "-y", "-p", p, "--harness-root", h); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(agentSrc, []byte("---\nname: helper\ndescription: d\n---\nbody\n"), 0o644); err != nil {
-		t.Fatal(err)
+	out, err := run(t, "doctor", "-p", p, "--harness-root", t.TempDir())
+	if err == nil || !strings.Contains(err.Error(), "--harness-root rejected") {
+		t.Fatalf("want rejection error: %v\n%s", err, out)
 	}
-	return harness, agentSrc
 }
 
-func TestListPlatformsMatrix(t *testing.T) {
-	out, err := capture(t, func() error { return runCLI([]string{"list", "platforms"}) })
+func TestDoctorWithoutHarness(t *testing.T) {
+	h := realHarness(t)
+	p := t.TempDir()
+	if _, err := run(t, "add", "git", "-y", "-p", p, "--harness-root", h); err != nil {
+		t.Fatal(err)
+	}
+	d := noHarness(t)
+	out, err := runD(t, d, "doctor", "-p", p)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("doctor must not error without harness: %v\n%s", err, out)
 	}
-	for _, want := range []string{"PLATFORM", "claude", "codex", "cursor", "opencode", ".agents/skills", ".cursor/rules", "render", "block", "unsupported", "verified 2026-10-27", "unverified"} {
-		if !strings.Contains(out, want) {
-			t.Errorf("list platforms missing %q:\n%s", want, out)
-		}
+	if !strings.Contains(out, "harness checkout not found") {
+		t.Fatalf("no note:\n%s", out)
 	}
-	if strings.Count(out, "\n") != 17 {
-		t.Errorf("want header + 16 rows:\n%s", out)
-	}
-}
-
-func TestUnknownPlatformFailsListingValid(t *testing.T) {
-	err := runCLI([]string{"add", "all", "-y", "-a", "vim", "--project", t.TempDir()})
-	if err == nil || !strings.Contains(err.Error(), "claude, codex, cursor, opencode") {
-		t.Fatalf("got %v", err)
-	}
-}
-
-func TestHooksVerbDryRunAndOpenCode(t *testing.T) {
-	project := t.TempDir()
-	hooks := filepath.Join(project, ".codex", "hooks")
-	if err := os.MkdirAll(hooks, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(hooks, "gate.sh"), []byte("#!/bin/sh\n# register: Stop\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	out, err := capture(t, func() error {
-		return runCLI([]string{"hooks", "enable", "gate", "-a", "codex", "--project", project, "--dry-run"})
-	})
-	if err != nil || !strings.Contains(out, "would register") {
-		t.Fatalf("dry-run: %v\n%s", err, out)
-	}
-	if _, err := os.Stat(filepath.Join(project, ".codex", "hooks.json")); err == nil {
-		t.Fatal("dry-run wrote file")
-	}
-	out, err = capture(t, func() error {
-		return runCLI([]string{"hooks", "enable", "all", "-a", "codex", "--project", project})
-	})
-	if err != nil || strings.Contains(out, "UNVERIFIED") || !strings.Contains(out, "/hooks") {
-		t.Fatalf("enable: %v\n%s", err, out)
-	}
-	if _, err := os.Stat(filepath.Join(project, ".codex", "hooks.json")); err != nil {
-		t.Fatal("codex enable did not write hooks.json")
-	}
-	out, err = capture(t, func() error {
-		return runCLI([]string{"hooks", "enable", "all", "-a", "opencode", "--project", project})
-	})
-	if err != nil || !strings.Contains(out, "unsupported") {
-		t.Fatalf("opencode: %v\n%s", err, out)
-	}
-}
-
-func installPlatforms(t *testing.T, harness, project string, extra ...string) {
-	t.Helper()
-	args := append([]string{"add", "testdomain", "-y", "--harness-root", harness, "--project", project}, extra...)
-	if _, err := capture(t, func() error { return runCLI(args) }); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func doctorCmd(t *testing.T, harness, project string, extra ...string) (string, error) {
-	args := append([]string{"doctor", "--harness-root", harness, "--project", project}, extra...)
-	return capture(t, func() error { return runCLI(args) })
 }
 
 func TestDoctorStaleAndDrifted(t *testing.T) {
@@ -164,23 +116,6 @@ func TestDoctorPlatformFilterAndColumn(t *testing.T) {
 	out, err = doctorCmd(t, harness, project, "-a", "cursor")
 	if err != nil || strings.Contains(out, ".codex/agents") || !strings.Contains(out, ".cursor/agents") {
 		t.Fatalf("filtered doctor: %v\n%s", err, out)
-	}
-}
-
-func TestRemovePlatformFlag(t *testing.T) {
-	harness, _ := agentHarness(t)
-	project := t.TempDir()
-	installPlatforms(t, harness, project, "-a", "codex,cursor", "--copy")
-	if _, err := capture(t, func() error {
-		return runCLI([]string{"remove", "testdomain", "-y", "--harness-root", harness, "--project", project, "-a", "cursor"})
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(filepath.Join(project, ".agents", "skills", "myskill")); err != nil {
-		t.Fatal("shared skill removed")
-	}
-	if _, err := os.Stat(filepath.Join(project, ".cursor", "agents", "helper.md")); err == nil {
-		t.Fatal("cursor agent kept")
 	}
 }
 
@@ -244,10 +179,14 @@ func TestDoctorCodexHooksTrustWarning(t *testing.T) {
 	}
 }
 
-func findingsText(fs []lint.Finding) string {
-	var out []string
-	for _, f := range fs {
-		out = append(out, f.String())
+func TestDoctorListRejectHomeProject(t *testing.T) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		t.Skip()
 	}
-	return strings.Join(out, "\n")
+	for _, cmd := range [][]string{{"doctor", "-p", home}, {"list", "domains", "-p", home}, {"doctor", "-p", "/definitely/not/here"}} {
+		if _, err := run(t, cmd...); err == nil {
+			t.Fatalf("%v must fail", cmd)
+		}
+	}
 }

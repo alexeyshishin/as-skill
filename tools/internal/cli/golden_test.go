@@ -2,9 +2,9 @@ package cli
 
 import (
 	"bytes"
+	"claude-harness/tools/internal/iostreams"
 	"flag"
 	"fmt"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -17,47 +17,6 @@ var goldenDir string
 
 var updateGolden = flag.Bool("update", false, "rewrite cli/testdata/golden/*.txt")
 
-func captureBoth(t *testing.T, fn func() error) (stdout, stderr string, err error) {
-	t.Helper()
-	oldO, oldE := os.Stdout, os.Stderr
-	ro, wo, e1 := os.Pipe()
-	if e1 != nil {
-		t.Fatal(e1)
-	}
-	re, we, e2 := os.Pipe()
-	if e2 != nil {
-		t.Fatal(e2)
-	}
-	outC, errC := make(chan string), make(chan string)
-	drain := func(r *os.File, c chan string) {
-		var b bytes.Buffer
-		_, _ = io.Copy(&b, r)
-		c <- b.String()
-	}
-	go drain(ro, outC)
-	go drain(re, errC)
-	func() {
-		defer func() {
-			wo.Close()
-			we.Close()
-			os.Stdout, os.Stderr = oldO, oldE
-		}()
-		os.Stdout, os.Stderr = wo, we
-		err = fn()
-	}()
-	return <-outC, <-errC, err
-}
-
-func gWrite(t *testing.T, path, body string, mode os.FileMode) {
-	t.Helper()
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, []byte(body), mode); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func goldenHarness(t *testing.T) string {
 	t.Helper()
 	h := t.TempDir()
@@ -66,21 +25,21 @@ func goldenHarness(t *testing.T) string {
 	manifest := func(name, extra string) string {
 		return "name: " + name + "\ndescription: " + name + " domain\n" + extra + "\ntargets:\n  rules:  ${CLAUDE_HOME}/rules\n  skills: ${CLAUDE_HOME}/skills\n  agents: ${CLAUDE_HOME}/agents\n"
 	}
-	gWrite(t, d("alpha", "manifest.yaml"), manifest("alpha", "requires_env: []"), 0o644)
-	gWrite(t, d("alpha", "skills", "alpha-one", "SKILL.md"), "---\nname: alpha-one\ndescription: first alpha skill\n---\nbody one\n", 0o644)
-	gWrite(t, d("alpha", "skills", "alpha-one", "README.md"), "# alpha-one\n", 0o644)
-	gWrite(t, d("alpha", "skills", "alpha-two", "SKILL.md"), "---\nname: alpha-two\ndescription: second alpha skill\n---\nbody two\n", 0o644)
-	gWrite(t, d("alpha", "skills", "alpha-two", "README.md"), "# alpha-two\n", 0o644)
-	gWrite(t, d("alpha", "agents", "alpha-agent.md"), "---\nname: alpha-agent\ndescription: alpha agent\n---\nagent body\n", 0o644)
-	gWrite(t, d("alpha", "agents", "plain.md"), "---\ndescription: agent without name\n---\nplain body\n", 0o644)
-	gWrite(t, d("alpha", "rules", "alpha-rule.md"), "# alpha rule\n", 0o644)
-	gWrite(t, d("alpha", "hooks", "gate.sh"), "#!/usr/bin/env bash\n# register: Stop\n# platforms: claude,codex,cursor\nexit 0\n", 0o755)
-	gWrite(t, d("alpha", "hooks", "claude-only.sh"), "#!/usr/bin/env bash\n# register: SessionEnd\n# platforms: claude\nexit 0\n", 0o755)
-	gWrite(t, d("beta", "manifest.yaml"), manifest("beta", "requires_env: []"), 0o644)
-	gWrite(t, d("beta", "skills", "beta-one", "SKILL.md"), "---\nname: beta-one\ndescription: beta skill\n---\nbeta body\n", 0o644)
-	gWrite(t, d("beta", "agents", "beta-agent.md"), "---\nname: beta-agent\ndescription: beta agent\n---\nbeta agent body\n", 0o644)
-	gWrite(t, d("gated", "manifest.yaml"), manifest("gated", "requires_env:\n  - GOLDEN_GATE_VAR"), 0o644)
-	gWrite(t, d("gated", "skills", "gated-one", "SKILL.md"), "---\nname: gated-one\ndescription: gated skill\n---\ngated body\n", 0o644)
+	writeFile(t, d("alpha", "manifest.yaml"), manifest("alpha", "requires_env: []"), 0o644)
+	writeFile(t, d("alpha", "skills", "alpha-one", "SKILL.md"), "---\nname: alpha-one\ndescription: first alpha skill\n---\nbody one\n", 0o644)
+	writeFile(t, d("alpha", "skills", "alpha-one", "README.md"), "# alpha-one\n", 0o644)
+	writeFile(t, d("alpha", "skills", "alpha-two", "SKILL.md"), "---\nname: alpha-two\ndescription: second alpha skill\n---\nbody two\n", 0o644)
+	writeFile(t, d("alpha", "skills", "alpha-two", "README.md"), "# alpha-two\n", 0o644)
+	writeFile(t, d("alpha", "agents", "alpha-agent.md"), "---\nname: alpha-agent\ndescription: alpha agent\n---\nagent body\n", 0o644)
+	writeFile(t, d("alpha", "agents", "plain.md"), "---\ndescription: agent without name\n---\nplain body\n", 0o644)
+	writeFile(t, d("alpha", "rules", "alpha-rule.md"), "# alpha rule\n", 0o644)
+	writeFile(t, d("alpha", "hooks", "gate.sh"), "#!/usr/bin/env bash\n# register: Stop\n# platforms: claude,codex,cursor\nexit 0\n", 0o755)
+	writeFile(t, d("alpha", "hooks", "claude-only.sh"), "#!/usr/bin/env bash\n# register: SessionEnd\n# platforms: claude\nexit 0\n", 0o755)
+	writeFile(t, d("beta", "manifest.yaml"), manifest("beta", "requires_env: []"), 0o644)
+	writeFile(t, d("beta", "skills", "beta-one", "SKILL.md"), "---\nname: beta-one\ndescription: beta skill\n---\nbeta body\n", 0o644)
+	writeFile(t, d("beta", "agents", "beta-agent.md"), "---\nname: beta-agent\ndescription: beta agent\n---\nbeta agent body\n", 0o644)
+	writeFile(t, d("gated", "manifest.yaml"), manifest("gated", "requires_env:\n  - GOLDEN_GATE_VAR"), 0o644)
+	writeFile(t, d("gated", "skills", "gated-one", "SKILL.md"), "---\nname: gated-one\ndescription: gated skill\n---\ngated body\n", 0o644)
 	return h
 }
 
@@ -91,11 +50,6 @@ type gcase struct {
 	steps int
 	deps  Deps
 }
-
-var (
-	reTime = regexp.MustCompile(`\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)`)
-	reHash = regexp.MustCompile(`\b[0-9a-f]{64}\b`)
-)
 
 func (c *gcase) norm(s string) string {
 	home, _ := os.UserHomeDir()
@@ -117,62 +71,11 @@ func (c *gcase) norm(s string) string {
 	return reHash.ReplaceAllString(s, "<SHA256>")
 }
 
-func captureCombined(t *testing.T, fn func() error) (out string, err error) {
-	t.Helper()
-	oldO, oldE := os.Stdout, os.Stderr
-	r, w, e := os.Pipe()
-	if e != nil {
-		t.Fatal(e)
-	}
-	c := make(chan string)
-	go func() {
-		var b bytes.Buffer
-		_, _ = io.Copy(&b, r)
-		c <- b.String()
-	}()
-	func() {
-		defer func() {
-			w.Close()
-			os.Stdout, os.Stderr = oldO, oldE
-		}()
-		os.Stdout, os.Stderr = w, w
-		err = fn()
-	}()
-	return <-c, err
-}
-
-func copyDir(t *testing.T, src, dst string) {
-	t.Helper()
-	err := filepath.Walk(src, func(path string, fi os.FileInfo, err error) error {
-		if err != nil {
-			return err
-		}
-		rel, _ := filepath.Rel(src, path)
-		to := filepath.Join(dst, rel)
-		switch {
-		case fi.Mode()&os.ModeSymlink != 0:
-			tgt, _ := os.Readlink(path)
-			return os.Symlink(tgt, to)
-		case fi.IsDir():
-			return os.MkdirAll(to, fi.Mode().Perm())
-		default:
-			b, err := os.ReadFile(path)
-			if err != nil {
-				return err
-			}
-			return os.WriteFile(to, b, fi.Mode().Perm())
-		}
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-}
-
 func (c *gcase) run(args ...string) {
 	c.t.Helper()
 	backup := c.t.TempDir()
 	copyDir(c.t, c.p, backup)
-	so, se, err := captureBoth(c.t, func() error { return Dispatch(args, c.deps) })
+	so, se, err := runIO(c.t, c.deps, args...)
 	if e := os.RemoveAll(c.p); e != nil {
 		c.t.Fatal(e)
 	}
@@ -180,7 +83,7 @@ func (c *gcase) run(args ...string) {
 		c.t.Fatal(e)
 	}
 	copyDir(c.t, backup, c.p)
-	comb, err2 := captureCombined(c.t, func() error { return Dispatch(args, c.deps) })
+	comb, err2 := runCombined(c.t, c.deps, args...)
 	if fmt.Sprint(err) != fmt.Sprint(err2) {
 		c.t.Fatalf("passes disagree on result: %v vs %v", err, err2)
 	}
@@ -221,6 +124,38 @@ func (c *gcase) tree() {
 		if b, err := os.ReadFile(filepath.Join(c.p, f)); err == nil {
 			fmt.Fprintf(&c.out, "### file %s\n%s\n", f, c.norm(string(b)))
 		}
+	}
+}
+
+var (
+	reTime = regexp.MustCompile(`\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)`)
+	reHash = regexp.MustCompile(`\b[0-9a-f]{64}\b`)
+)
+
+func copyDir(t *testing.T, src, dst string) {
+	t.Helper()
+	err := filepath.Walk(src, func(path string, fi os.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(src, path)
+		to := filepath.Join(dst, rel)
+		switch {
+		case fi.Mode()&os.ModeSymlink != 0:
+			tgt, _ := os.Readlink(path)
+			return os.Symlink(tgt, to)
+		case fi.IsDir():
+			return os.MkdirAll(to, fi.Mode().Perm())
+		default:
+			b, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			return os.WriteFile(to, b, fi.Mode().Perm())
+		}
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -276,6 +211,14 @@ func lineDiff(want, got string) string {
 	return b.String()
 }
 
+func runCombined(t *testing.T, d Deps, args ...string) (string, error) {
+	t.Helper()
+	var b bytes.Buffer
+	d.IO = &iostreams.IOStreams{In: &bytes.Buffer{}, Out: &b, Err: &b}
+	err := Dispatch(args, d)
+	return b.String(), err
+}
+
 func TestGoldenCLI(t *testing.T) {
 	var werr error
 	goldenDir, werr = filepath.Abs(filepath.Join("testdata", "golden"))
@@ -314,7 +257,6 @@ func TestGoldenCLI(t *testing.T) {
 		c.run("remove", "alpha", "-y", "-p", c.p)
 		c.tree()
 	})
-
 	goldenCase(t, "list", func(c *gcase) {
 		for _, a := range [][]string{{"list"}, {"list", "domains"}, {"list", "skills"}, {"list", "platforms"}} {
 			c.run(c.std(a...)...)
@@ -336,15 +278,13 @@ func TestGoldenCLI(t *testing.T) {
 	})
 	goldenCase(t, "doctor_drifted", func(c *gcase) {
 		c.run(c.std("add", "alpha", "-y", "--copy")...)
-		gWrite(t, filepath.Join(c.p, ".claude", "skills", "alpha-one", "SKILL.md"), "hand edited\n", 0o644)
+		writeFile(t, filepath.Join(c.p, ".claude", "skills", "alpha-one", "SKILL.md"), "hand edited\n", 0o644)
 		c.run(c.std("doctor")...)
 	})
-
 	goldenCase(t, "check_clean", func(c *gcase) {
 		t.Chdir(c.h)
 		c.run("check")
 	})
-
 	goldenCase(t, "hooks_claude", func(c *gcase) {
 		c.run(c.std("add", "alpha", "-y", "--copy")...)
 		c.run(c.std("hooks", "enable", "all", "-a", "claude")...)
@@ -387,8 +327,8 @@ func TestGoldenCLI(t *testing.T) {
 		c.tree()
 	})
 	goldenCase(t, "gating_requires_bin", func(c *gcase) {
-		gWrite(t, filepath.Join(c.h, "domains", "binned", "manifest.yaml"), "name: binned\ndescription: binned domain\nrequires_bin:\n  - golden-missing-bin-xyz\n\ntargets:\n  skills: ${CLAUDE_HOME}/skills\n", 0o644)
-		gWrite(t, filepath.Join(c.h, "domains", "binned", "skills", "binned-one", "SKILL.md"), "---\nname: binned-one\ndescription: binned skill\n---\nb\n", 0o644)
+		writeFile(t, filepath.Join(c.h, "domains", "binned", "manifest.yaml"), "name: binned\ndescription: binned domain\nrequires_bin:\n  - golden-missing-bin-xyz\n\ntargets:\n  skills: ${CLAUDE_HOME}/skills\n", 0o644)
+		writeFile(t, filepath.Join(c.h, "domains", "binned", "skills", "binned-one", "SKILL.md"), "---\nname: binned-one\ndescription: binned skill\n---\nb\n", 0o644)
 		c.run(c.std("list", "domains")...)
 		c.run(c.std("list", "skills")...)
 		c.run(c.std("add", "binned", "-y")...)
@@ -396,7 +336,7 @@ func TestGoldenCLI(t *testing.T) {
 		c.run(c.std("add", "all", "-y")...)
 		fp := newFake(t, map[string]any{"project": c.p, "domains": []string{"alpha"}, "customize": false, "platforms": []string{"claude"}, "mode": "copy", "hooks": []string{}, "confirm": false})
 		d := enableDialog(t, fp)
-		_, _, err := captureBoth(t, func() error { return Dispatch([]string{"add", "--harness-root", c.h}, d) })
+		_, _, err := runIO(t, d, "add", "--harness-root", c.h)
 		var labels []string
 		for _, o := range fp.options["domains"] {
 			labels = append(labels, o.Plain())

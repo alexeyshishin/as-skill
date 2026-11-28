@@ -20,11 +20,6 @@ func hookAnswers(p string, doms, plats, hooks []string) map[string]any {
 	return ans
 }
 
-func readOr(p string) string {
-	b, _ := os.ReadFile(p)
-	return string(b)
-}
-
 func TestDialogHooksRegisterOnlySelectedPerPlatform(t *testing.T) {
 	h, p := realHarness(t), t.TempDir()
 	all := []string{"test-gate.sh", "prettier-format.sh", "test-gate-record.sh", "memory-bank-load.sh", "memory-bank-logger.sh"}

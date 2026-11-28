@@ -1,39 +1,27 @@
 package cli
 
 import (
-	"encoding/json"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
-
-	"claude-harness/tools/internal/lockfile"
 )
 
-func normLock(t *testing.T, project string) string {
+func sameContent(t *testing.T, got, want string) {
 	t.Helper()
-	lock, err := lockfile.Load(project)
+	g, err := os.ReadFile(got)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for i := range lock.Entries {
-
-		lock.Entries[i].InstalledAt = zeroTime
+	w, err := os.ReadFile(want)
+	if err != nil {
+		t.Fatal(err)
 	}
-	b, _ := json.MarshalIndent(lock, "", "  ")
-	return strings.ReplaceAll(string(b), project, "<P>")
-}
-
-func run(t *testing.T, args ...string) (string, error) {
-	t.Helper()
-	return runD(t, testDeps(), args...)
-}
-
-func runD(t *testing.T, d Deps, args ...string) (string, error) {
-	t.Helper()
-	return capture(t, func() error { return Dispatch(args, d) })
+	if string(g) != string(w) {
+		t.Fatalf("%s differs from %s", got, want)
+	}
 }
 
 func TestAddAllSkipsGated(t *testing.T) {
@@ -86,29 +74,6 @@ func TestAddDryRunPassesGateAndWritesNothing(t *testing.T) {
 	}
 	if ents, _ := os.ReadDir(p); len(ents) != 0 {
 		t.Fatal("dry run wrote files")
-	}
-}
-
-func TestProjectFlagRules(t *testing.T) {
-	h := realHarness(t)
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	proj := filepath.Join(home, "proj")
-	if err := os.Mkdir(proj, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	file := filepath.Join(home, "f")
-	_ = os.WriteFile(file, nil, 0o644)
-	for name, p := range map[string]string{"missing": filepath.Join(home, "nope"), "file": file, "home": home, "tilde-home": "~"} {
-		if _, err := run(t, "add", "git", "-y", "-p", p, "--harness-root", h); err == nil {
-			t.Errorf("%s: want error", name)
-		}
-	}
-	if _, err := run(t, "add", "git", "-y", "-p", "~/proj", "--harness-root", h); err != nil {
-		t.Fatalf("~ expansion: %v", err)
-	}
-	if _, err := os.Lstat(filepath.Join(proj, ".claude", "skills", "git-conventional-commits")); err != nil {
-		t.Fatal(err)
 	}
 }
 
@@ -190,99 +155,133 @@ func TestAddUnknownName(t *testing.T) {
 	}
 }
 
-func TestHelpText(t *testing.T) {
-	out, err := run(t, "help")
+func TestAddDefaultsToSymlink(t *testing.T) {
+	harnessRoot, _ := fakeHarnessWithSkill(t)
+	projectRoot := t.TempDir()
+
+	if err := runCLI([]string{"add", "myskill", "-y", "--harness-root", harnessRoot, "--project", projectRoot}); err != nil {
+		t.Fatalf("Run add: %v", err)
+	}
+
+	dst := filepath.Join(projectRoot, ".claude", "skills", "myskill")
+	fi, err := os.Lstat(dst)
+	if err != nil {
+		t.Fatalf("Lstat(dst): %v", err)
+	}
+	if fi.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("expected `add` with no flag to symlink, mode=%v", fi.Mode())
+	}
+}
+
+func TestAddCopyFlagProducesRealFiles(t *testing.T) {
+	harnessRoot, _ := fakeHarnessWithSkill(t)
+	projectRoot := t.TempDir()
+
+	if err := runCLI([]string{"add", "myskill", "--copy", "-y", "--harness-root", harnessRoot, "--project", projectRoot}); err != nil {
+		t.Fatalf("Run add --copy: %v", err)
+	}
+
+	dst := filepath.Join(projectRoot, ".claude", "skills", "myskill")
+	fi, err := os.Lstat(dst)
+	if err != nil {
+		t.Fatalf("Lstat(dst): %v", err)
+	}
+	if fi.Mode()&os.ModeSymlink != 0 {
+		t.Fatalf("expected `add --copy` to produce a real dir, got a symlink")
+	}
+	data, err := os.ReadFile(filepath.Join(dst, "SKILL.md"))
+	if err != nil {
+		t.Fatalf("expected copied SKILL.md to exist: %v", err)
+	}
+	if string(data) != "---\nname: myskill\ndescription: test\n---\n" {
+		t.Fatalf("copied SKILL.md content mismatch: %q", data)
+	}
+}
+
+func TestAddAllCopyAllPlatforms(t *testing.T) {
+	harness := realHarness(t)
+	t.Setenv("OBSIDIAN_VAULT", t.TempDir())
+	project := t.TempDir()
+	args := []string{"add", "all", "--copy", "-y", "-a", "claude,codex,cursor,opencode", "--harness-root", harness, "--project", project}
+	if _, err := run(t, args...); err != nil {
+		t.Fatal(err)
+	}
+	err := filepath.WalkDir(project, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.Type()&fs.ModeSymlink != 0 {
+			t.Errorf("symlink remains: %s", p)
+		}
+		return nil
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, w := range []string{"add", "remove", "list", "doctor", "Advanced:", "--copy", "--dry-run", "-a, --agent", "hooks", "check"} {
-		if !strings.Contains(out, w) {
-			t.Errorf("help lacks %q", w)
+	skills := filepath.Join(project, ".claude", "skills")
+	for _, c := range []struct{ skill, domain, rule, agent string }{
+		{"git-conventional-commits", "git", "git-conventions", ""},
+		{"code-plan", "code", "", "code-planner"},
+	} {
+		ref := filepath.Join(skills, c.skill, "references")
+		src := filepath.Join(harness, "domains", c.domain)
+		if c.rule != "" {
+			f := filepath.Join(ref, "rules", c.rule+".md")
+			if st, err := os.Lstat(f); err != nil || !st.Mode().IsRegular() {
+				t.Fatalf("%s not a regular file: %v", f, err)
+			}
+			sameContent(t, f, filepath.Join(src, "rules", c.rule+".md"))
+		}
+		if c.agent != "" {
+			f := filepath.Join(ref, "agents", c.agent+".md")
+			if st, err := os.Lstat(f); err != nil || !st.Mode().IsRegular() {
+				t.Fatalf("%s not a regular file: %v", f, err)
+			}
+			sameContent(t, f, filepath.Join(src, "agents", c.agent+".md"))
 		}
 	}
-	for _, w := range []string{"install domain", "--force", "--platform", "--harness-root", "uninstall", "status"} {
-		if strings.Contains(out, w) {
-			t.Errorf("help must not mention %q", w)
-		}
-	}
-}
-
-func TestDoctorShowsTableNoDriftAfterMultiDomainCopy(t *testing.T) {
-	h := realHarness(t)
-	p := t.TempDir()
-	if _, err := run(t, "add", "code", "git", "core", "--copy", "-y", "-p", p, "--harness-root", h); err != nil {
-		t.Fatal(err)
-	}
-	out, err := doctorCmd(t, h, p)
-	if err != nil {
-		t.Fatalf("doctor failed: %v\n%s", err, out)
-	}
-	if !strings.HasPrefix(out, "DOMAIN") {
-		t.Fatalf("table must come first:\n%s", out)
-	}
-	if strings.Contains(out, "DRIFTED") {
-		t.Fatalf("DRIFTED after multi-domain copy:\n%s", out)
-	}
-	if _, err := doctorCmd(t, h, p, "-a", "claude"); err != nil {
-		t.Fatalf("doctor -a: %v", err)
-	}
-}
-
-func TestDoctorBadExplicitHarnessRootErrors(t *testing.T) {
-	h := realHarness(t)
-	p := t.TempDir()
-	if _, err := run(t, "add", "git", "-y", "-p", p, "--harness-root", h); err != nil {
-		t.Fatal(err)
-	}
-	out, err := run(t, "doctor", "-p", p, "--harness-root", t.TempDir())
-	if err == nil || !strings.Contains(err.Error(), "--harness-root rejected") {
-		t.Fatalf("want rejection error: %v\n%s", err, out)
-	}
-}
-
-func TestDoctorWithoutHarness(t *testing.T) {
-	h := realHarness(t)
-	p := t.TempDir()
-	if _, err := run(t, "add", "git", "-y", "-p", p, "--harness-root", h); err != nil {
-		t.Fatal(err)
-	}
-	d := noHarness(t)
-	out, err := runD(t, d, "doctor", "-p", p)
-	if err != nil {
-		t.Fatalf("doctor must not error without harness: %v\n%s", err, out)
-	}
-	if !strings.Contains(out, "harness checkout not found") {
-		t.Fatalf("no note:\n%s", out)
-	}
-}
-
-func TestListInstalledMarker(t *testing.T) {
-	h := realHarness(t)
-	p := t.TempDir()
-	if _, err := run(t, "add", "git", "-y", "-p", p, "--harness-root", h); err != nil {
-		t.Fatal(err)
-	}
-	out, err := run(t, "list", "-p", p)
-	if err != nil {
-		t.Fatal(err)
-	}
+	out, _ := doctorCmd(t, harness, project)
 	for _, line := range strings.Split(out, "\n") {
-		marked := strings.HasSuffix(line, " installed")
-		switch {
-		case strings.HasPrefix(line, "  git "), strings.Contains(line, "git-conventional-commits"):
-			if !marked {
-				t.Errorf("want installed marker: %q", line)
-			}
-		case strings.HasPrefix(line, "  code "), strings.Contains(line, "code-plan"):
-			if marked {
-				t.Errorf("unexpected marker: %q", line)
-			}
+		if !strings.HasPrefix(line, "as-skill: doctor:") || strings.Contains(line, "warning:") {
+			continue
 		}
-	}
-	d, err := run(t, "list", "domains")
-	if err != nil || !strings.Contains(d, "domains:") || strings.Contains(d, "skills:") {
-		t.Fatalf("list domains form: %v\n%s", err, d)
+		if !strings.Contains(line, "DRIFTED") || !strings.Contains(line, "/ — recomputed hash") {
+			t.Errorf("unexpected doctor failure: %s", line)
+		}
 	}
 }
 
-var zeroTime time.Time
+func TestAddLinkReferencesResolve(t *testing.T) {
+	harness := realHarness(t)
+	project := t.TempDir()
+	gitInitDir(t, project)
+	if err := os.WriteFile(filepath.Join(project, ".gitignore"), []byte(".agents\n.codex\n.cursor\n.opencode\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	args := []string{"add", "git", "code", "-y", "-a", "claude,codex", "--harness-root", harness, "--project", project}
+	if _, err := run(t, args...); err != nil {
+		t.Fatal(err)
+	}
+	skill := filepath.Join(project, ".claude", "skills", "git-conventional-commits")
+	if st, err := os.Lstat(skill); err != nil || st.Mode()&fs.ModeSymlink == 0 {
+		t.Fatalf("skill not a symlink: %v", err)
+	}
+	got, err := os.ReadFile(filepath.Join(skill, "references", "rules", "git-conventions.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, _ := os.ReadFile(filepath.Join(harness, "domains", "git", "rules", "git-conventions.md"))
+	if string(got) != string(want) {
+		t.Fatal("rule content mismatch through symlinked skill")
+	}
+	if _, err := os.ReadFile(filepath.Join(project, ".claude", "skills", "code-plan", "references", "agents", "code-planner.md")); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestUnknownPlatformFailsListingValid(t *testing.T) {
+	err := runCLI([]string{"add", "all", "-y", "-a", "vim", "--project", t.TempDir()})
+	if err == nil || !strings.Contains(err.Error(), "claude, codex, cursor, opencode") {
+		t.Fatalf("got %v", err)
+	}
+}

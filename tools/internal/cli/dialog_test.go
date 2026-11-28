@@ -11,17 +11,135 @@ import (
 	"claude-harness/tools/internal/prompt"
 )
 
-func exists(p string) bool { _, err := os.Lstat(p); return err == nil }
+func TestDialogBackFromPlatformsGoesToCustomizeKeepingAnswers(t *testing.T) {
+	h, p := realHarness(t), t.TempDir()
+	noRelease := without(allGit, "git-release-tag")
+	ans := customAnswers(p, "copy", nil, allCore)
+	ans["customize"] = seq{true, true}
+	ans["skills:git"] = seq{noRelease, noRelease}
+	ans["skills:core"] = seq{allCore, allCore}
+	ans["platforms"] = seq{prompt.ErrBack, []string{"claude"}}
+	fp := newFake(t, ans)
+	d := enableDialog(t, fp)
+	if _, err := runD(t, d, "add", "--harness-root", h); err != nil {
+		t.Fatal(err)
+	}
+	fp.wantAsked("project", "domains", "customize", "skills:git", "skills:core", "platforms",
+		"customize", "skills:git", "skills:core", "platforms", "mode", "hooks", "confirm")
+	if got := fp.history["skills:git"]; !reflect.DeepEqual(got, [][]string{allGit, noRelease}) {
+		t.Fatalf("git preselection after back %v", got)
+	}
+	if !fp.confDef["customize"] {
+		t.Error("customize default after back must be Yes")
+	}
+}
 
-func fullAnswers(project string) map[string]any {
-	return map[string]any{
-		"project":   project,
-		"domains":   []string{"git", "core"},
-		"customize": false,
-		"platforms": []string{"claude"},
-		"mode":      "copy",
-		"hooks":     []string{},
-		"confirm":   true,
+func TestDialogPlatformListAnnotatesUnignoredRoots(t *testing.T) {
+	h := realHarness(t)
+	p := gitProject(t)
+	ans := fullAnswers(p)
+	ans["confirm"] = false
+	fp := newFake(t, ans)
+	d := enableDialog(t, fp)
+	_, _ = runD(t, d, "add", "--harness-root", h)
+	if l := fp.labelOf("platforms", "cursor"); !strings.Contains(l, ".cursor") || !strings.Contains(l, "not git-ignored") {
+		t.Errorf("cursor label %q", l)
+	}
+	if l := fp.labelOf("platforms", "claude"); strings.Contains(l, "git-ignored") {
+		t.Errorf("claude label %q", l)
+	}
+	writeFile(t, filepath.Join(p, ".gitignore"), ".cursor/\n.agents/\n.codex/\n.opencode/\n")
+	fp = newFake(t, fullAnswers(p))
+	fp.answers["confirm"] = false
+	d = enableDialog(t, fp)
+	_, _ = runD(t, d, "add", "--harness-root", h)
+	for _, id := range []string{"claude", "codex", "cursor", "opencode"} {
+		if l := fp.labelOf("platforms", id); strings.Contains(l, "git-ignored") {
+			t.Errorf("%s label %q after gitignore", id, l)
+		}
+	}
+}
+
+func TestDialogSummaryListsDeselectedAlreadyInstalled(t *testing.T) {
+	h, p := realHarness(t), t.TempDir()
+	if _, err := run(t, "add", "caveman", "-y", "--copy", "-a", "claude", "-p", p, "--harness-root", h); err != nil {
+		t.Fatal(err)
+	}
+	ans := fullAnswers(p)
+	ans["domains"] = []string{"core"}
+	ans["customize"] = true
+	ans["skills:core"] = without(allCore, "caveman", "advanced-search")
+	fp := newFake(t, ans)
+	d := enableDialog(t, fp)
+	if _, err := runD(t, d, "add", "--harness-root", h); err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range []string{
+		"warning:   agents may reference deselected skills",
+		"warning:   core/caveman: already installed, deselected, kept — use remove",
+		"deselect:  core/advanced-search, core/caveman",
+	} {
+		if !strings.Contains(fp.summary, w) {
+			t.Errorf("summary lacks %q:\n%s", w, fp.summary)
+		}
+	}
+	if strings.Contains(fp.summary, "core/advanced-search: already installed") {
+		t.Errorf("absent skill reported as installed:\n%s", fp.summary)
+	}
+	if !exists(filepath.Join(p, ".claude", "skills", "caveman")) {
+		t.Error("deselected-but-installed skill was pruned")
+	}
+	if exists(filepath.Join(p, ".claude", "skills", "advanced-search")) {
+		t.Error("deselected skill installed")
+	}
+}
+
+func TestDialogSummaryNoKeptHintForForeignUntracked(t *testing.T) {
+	h, p := realHarness(t), t.TempDir()
+	writeFile(t, filepath.Join(p, ".claude", "skills", "caveman", "mine.txt"), "foreign")
+	ans := fullAnswers(p)
+	ans["domains"] = []string{"core"}
+	ans["customize"] = true
+	ans["skills:core"] = without(allCore, "caveman")
+	fp := newFake(t, ans)
+	d := enableDialog(t, fp)
+	if _, err := runD(t, d, "add", "--harness-root", h); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(fp.summary, "deselect:  core/caveman") {
+		t.Errorf("summary lacks deselect line:\n%s", fp.summary)
+	}
+	if strings.Contains(fp.summary, "already installed, deselected, kept") {
+		t.Errorf("untracked foreign dir reported as installed:\n%s", fp.summary)
+	}
+}
+
+func TestUnignoredRootsSkippedForCopy(t *testing.T) {
+	p := gitProject(t, ".cursor", ".codex")
+	if got := unignoredRoots(p, false); len(got) == 0 {
+		t.Fatal("baseline: link mode must report unignored roots")
+	}
+	if got := unignoredRoots(p, true); len(got) != 0 {
+		t.Errorf("--copy: %v", got)
+	}
+}
+
+func TestDialogPlatformListNoUnignoredNoteUnderCopy(t *testing.T) {
+	h := realHarness(t)
+	for _, flag := range []string{"--copy"} {
+		t.Run(flag, func(t *testing.T) {
+			p := gitProject(t)
+			ans := fullAnswers(p)
+			ans["confirm"] = false
+			fp := newFake(t, ans)
+			d := enableDialog(t, fp)
+			_, _ = runD(t, d, "add", "--harness-root", h, flag)
+			for _, o := range fp.options["platforms"] {
+				if strings.Contains(o.Plain(), "not git-ignored") {
+					t.Errorf("label %q under %s", o.Plain(), flag)
+				}
+			}
+		})
 	}
 }
 

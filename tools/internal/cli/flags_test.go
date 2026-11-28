@@ -1,9 +1,36 @@
 package cli
 
 import (
+	"os"
+	"path/filepath"
 	"reflect"
 	"testing"
+
+	"claude-harness/tools/internal/harness"
 )
+
+func TestProjectFlagRules(t *testing.T) {
+	h := realHarness(t)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	proj := filepath.Join(home, "proj")
+	if err := os.Mkdir(proj, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(home, "f")
+	_ = os.WriteFile(file, nil, 0o644)
+	for name, p := range map[string]string{"missing": filepath.Join(home, "nope"), "file": file, "home": home, "tilde-home": "~"} {
+		if _, err := run(t, "add", "git", "-y", "-p", p, "--harness-root", h); err == nil {
+			t.Errorf("%s: want error", name)
+		}
+	}
+	if _, err := run(t, "add", "git", "-y", "-p", "~/proj", "--harness-root", h); err != nil {
+		t.Fatalf("~ expansion: %v", err)
+	}
+	if _, err := os.Lstat(filepath.Join(proj, ".claude", "skills", "git-conventional-commits")); err != nil {
+		t.Fatal(err)
+	}
+}
 
 func TestParseAddArgsTable(t *testing.T) {
 	cases := []struct {
@@ -170,5 +197,51 @@ func TestParseListArgsTable(t *testing.T) {
 				t.Fatalf("got %q %q %v", p, h, pos)
 			}
 		})
+	}
+}
+
+func TestGateMessages(t *testing.T) {
+	t.Setenv("AS_SKILL_GATE_X", "")
+	t.Setenv("PATH", t.TempDir())
+	env := &harness.Manifest{RequiresEnv: []string{"AS_SKILL_GATE_X"}}
+	bin := &harness.Manifest{RequiresBin: []string{"nope-bin"}}
+	ok := &harness.Manifest{}
+	for _, c := range []struct {
+		m             *harness.Manifest
+		reason, label string
+	}{
+		{env, "$AS_SKILL_GATE_X is not set", "needs $AS_SKILL_GATE_X"},
+		{bin, `the "nope-bin" binary is not on $PATH`, "needs nope-bin on $PATH"},
+		{ok, "", ""},
+	} {
+		if got := gatedReason(c.m); got != c.reason {
+			t.Errorf("gatedReason = %q, want %q", got, c.reason)
+		}
+		if got := gatedLabel(c.m); got != c.label {
+			t.Errorf("gatedLabel = %q, want %q", got, c.label)
+		}
+	}
+}
+
+func TestHooksParseDomainFlag(t *testing.T) {
+	pos, o, err := parseHooksArgs([]string{"code", "--project", "x", "-a", "claude", "-d", "a,b"})
+	if err != nil || len(pos) != 1 || o.project != "x" || len(o.domains) != 2 || o.harnessSet {
+		t.Errorf("%v %v %+v", pos, err, o)
+	}
+}
+
+func TestParseAddArgs(t *testing.T) {
+	o, err := parseAddArgs("add", []string{"git", "-a", "claude,codex", "--agent=cursor", "-a", "opencode", "-p", "x", "--copy", "-y", "--dry-run", "--harness-root", "h", "core"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(o.names, []string{"git", "core"}) || len(o.agents) != 3 || !o.projectSet || !o.copy || !o.yes || !o.dryRun || o.harnessRoot != "h" {
+		t.Fatalf("%+v", o)
+	}
+	if _, err := parseAddArgs("add", []string{"--bogus"}); err == nil {
+		t.Fatal("unknown flag accepted")
+	}
+	if _, err := parseAddArgs("add", []string{"-p"}); err == nil {
+		t.Fatal("missing value accepted")
 	}
 }

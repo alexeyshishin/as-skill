@@ -101,13 +101,6 @@ func TestHooksNoDomainDryRunHint(t *testing.T) {
 	}
 }
 
-func TestHooksParseDomainFlag(t *testing.T) {
-	pos, o, err := parseHooksArgs([]string{"code", "--project", "x", "-a", "claude", "-d", "a,b"})
-	if err != nil || len(pos) != 1 || o.project != "x" || len(o.domains) != 2 || o.harnessSet {
-		t.Errorf("%v %v %+v", pos, err, o)
-	}
-}
-
 func TestHooksVerbsRefuseHome(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -119,5 +112,34 @@ func TestHooksVerbsRefuseHome(t *testing.T) {
 		if _, err := os.Lstat(filepath.Join(home, ".claude")); err == nil {
 			t.Fatal("wrote into HOME")
 		}
+	}
+}
+
+func TestHooksVerbDryRunAndOpenCode(t *testing.T) {
+	project := t.TempDir()
+	hooks := filepath.Join(project, ".codex", "hooks")
+	if err := os.MkdirAll(hooks, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(hooks, "gate.sh"), []byte("#!/bin/sh\n# register: Stop\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	out, err := run(t, "hooks", "enable", "gate", "-a", "codex", "--project", project, "--dry-run")
+	if err != nil || !strings.Contains(out, "would register") {
+		t.Fatalf("dry-run: %v\n%s", err, out)
+	}
+	if _, err := os.Stat(filepath.Join(project, ".codex", "hooks.json")); err == nil {
+		t.Fatal("dry-run wrote file")
+	}
+	out, err = run(t, "hooks", "enable", "all", "-a", "codex", "--project", project)
+	if err != nil || strings.Contains(out, "UNVERIFIED") || !strings.Contains(out, "/hooks") {
+		t.Fatalf("enable: %v\n%s", err, out)
+	}
+	if _, err := os.Stat(filepath.Join(project, ".codex", "hooks.json")); err != nil {
+		t.Fatal("codex enable did not write hooks.json")
+	}
+	out, err = run(t, "hooks", "enable", "all", "-a", "opencode", "--project", project)
+	if err != nil || !strings.Contains(out, "unsupported") {
+		t.Fatalf("opencode: %v\n%s", err, out)
 	}
 }
