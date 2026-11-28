@@ -848,8 +848,8 @@ func TestDialogPlatformListNoUnignoredNoteUnderCopyAndForce(t *testing.T) {
 			d := enableDialog(t, fp)
 			_, _ = runD(t, d, "add", "--harness-root", h, flag)
 			for _, o := range fp.options["platforms"] {
-				if strings.Contains(o.Label, "not git-ignored") {
-					t.Errorf("label %q under %s", o.Label, flag)
+				if strings.Contains(o.Plain(), "not git-ignored") {
+					t.Errorf("label %q under %s", o.Plain(), flag)
 				}
 			}
 		})

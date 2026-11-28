@@ -167,7 +167,7 @@ func resolveGuard(p prompt.Prompter, pl *addPlan, roots []string, prev map[strin
 		fmt.Sprintf("%s: %s not git-ignored, symlinks there would be committed", target, strings.Join(mine, ", ")),
 		[]prompt.Option{
 			{Value: "drop", Label: "drop platform " + string(target), Selected: def == "drop"},
-			{Value: "copy", Label: "switch ALL platforms to copy (one install mode per run — symlinks for the other platforms become copies too)", Selected: def == "copy"},
+			{Value: "copy", Label: "switch ALL platforms to copy", Hint: "one install mode per run — symlinks for the other platforms become copies too", Selected: def == "copy"},
 			{Value: "abort", Label: "abort", Selected: def == "abort"},
 		}, def)
 	if err != nil {

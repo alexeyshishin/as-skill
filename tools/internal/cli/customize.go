@@ -27,18 +27,6 @@ func customizableDomains(harnessRoot string, reg *harness.Registry, sel selectio
 	return out
 }
 
-func skillLabel(s harness.SkillInfo) string {
-	label := s.Name
-	if s.Description != "" {
-		d := []rune(s.Description)
-		if len(d) > 50 {
-			d = append(d[:49], '…')
-		}
-		label += " — " + string(d)
-	}
-	return label
-}
-
 var errNoSkills = errors.New("select at least one skill; to skip a domain's skills entirely, don't choose the domain")
 
 func requireSkill(s []string) error {
@@ -57,7 +45,7 @@ func askSkillSelection(p prompt.Prompter, doms []skillDomain, prev map[string]bo
 		d := doms[i]
 		opts := make([]prompt.Option, len(d.skills))
 		for j, s := range d.skills {
-			opts[j] = prompt.Option{Value: s.Name, Label: skillLabel(s), Selected: !cur[d.name+"/"+s.Name]}
+			opts[j] = prompt.Option{Value: s.Name, Label: s.Name, Hint: s.Description, Selected: !cur[d.name+"/"+s.Name]}
 		}
 		got, err := p.MultiSelect("skills:"+d.name, "Skills to install from "+d.name, opts, requireSkill)
 		if errors.Is(err, prompt.ErrBack) {

@@ -294,7 +294,7 @@ func TestDialogRemoveStandaloneSkillOption(t *testing.T) {
 		t.Fatal(err)
 	}
 	fp.wantAsked("remove", "confirm")
-	if got := fp.options["remove"]; len(got) != 1 || got[0].Value != "caveman" || !strings.Contains(got[0].Label, "skill") {
+	if got := fp.options["remove"]; len(got) != 1 || got[0].Value != "caveman" || !strings.Contains(got[0].Plain(), "skill") {
 		t.Fatalf("options %+v", got)
 	}
 	if exists(filepath.Join(p, ".claude", "skills", "caveman")) {
@@ -310,8 +310,8 @@ func TestDialogPlatformNoDetectedNoteInEmptyProject(t *testing.T) {
 	d := enableDialog(t, fp)
 	_, _ = runD(t, d, "add", "--harness-root", h)
 	for _, o := range fp.options["platforms"] {
-		if strings.Contains(o.Label, "detected") {
-			t.Errorf("label %q", o.Label)
+		if strings.Contains(o.Plain(), "detected") {
+			t.Errorf("label %q", o.Plain())
 		}
 	}
 }

@@ -95,27 +95,17 @@ func askDomains(p prompt.Prompter, harnessRoot string, reg *harness.Registry, lo
 	var opts []prompt.Option
 	for _, n := range reg.DomainNames() {
 		m := reg.Domains[n]
-		label := n
-		if m.Description != "" {
-			d := []rune(m.Description)
-			if len(d) > 50 {
-				d = append(d[:49], '…')
-			}
-			label += " — " + string(d)
-		}
+		o := prompt.Option{Value: n, Label: n, Hint: m.Description, Selected: slices.Contains(prev, n)}
 		if g := gatedLabel(m); g != "" {
-			label += " (" + g + ")"
+			o.Tag, o.Tone = g, prompt.ToneWarn
 		}
-		tone := prompt.ToneNone
 		switch st := domainState(lock, harnessRoot, n); st.State {
 		case installFull:
-			label += " [installed]"
-			tone = prompt.ToneGood
+			o.Tag, o.Tone = "installed", prompt.ToneGood
 		case installPartial:
-			label += fmt.Sprintf(" [partial %d/%d]", st.Have, st.Total)
-			tone = prompt.ToneWarn
+			o.Tag, o.Tone = fmt.Sprintf("partial %d/%d", st.Have, st.Total), prompt.ToneWarn
 		}
-		opts = append(opts, prompt.Option{Value: n, Label: label, Selected: slices.Contains(prev, n), Tone: tone})
+		opts = append(opts, o)
 	}
 	validate := func(sel []string) error {
 		if len(sel) == 0 {
@@ -143,14 +133,14 @@ func askDomains(p prompt.Prompter, harnessRoot string, reg *harness.Registry, lo
 func allPlatformOptions(selected map[platform.ID]bool, note string, unignored map[platform.ID]string) []prompt.Option {
 	var opts []prompt.Option
 	for _, id := range platform.IDs() {
-		l := string(id)
+		o := prompt.Option{Value: string(id), Label: string(id), Selected: selected[id]}
 		if selected[id] && note != "" {
-			l += " (" + note + ")"
+			o.Hint = note
 		}
 		if r := unignored[id]; r != "" {
-			l += " [" + r + " not git-ignored]"
+			o.Tag, o.Tone = r+" not git-ignored", prompt.ToneWarn
 		}
-		opts = append(opts, prompt.Option{Value: string(id), Label: l, Selected: selected[id]})
+		opts = append(opts, o)
 	}
 	return opts
 }
@@ -210,8 +200,8 @@ func askMode(p prompt.Prompter, prev lockfile.Mode) (lockfile.Mode, error) {
 		prev = lockfile.ModeLink
 	}
 	v, err := p.Select("mode", "Install mode", []prompt.Option{
-		{Value: string(lockfile.ModeLink), Label: "symlink — edits in the checkout show up immediately", Selected: prev == lockfile.ModeLink},
-		{Value: string(lockfile.ModeCopy), Label: "copy — static snapshot, independent of the checkout", Selected: prev == lockfile.ModeCopy},
+		{Value: string(lockfile.ModeLink), Label: "symlink", Hint: "edits in the checkout show up immediately", Selected: prev == lockfile.ModeLink},
+		{Value: string(lockfile.ModeCopy), Label: "copy", Hint: "static snapshot, independent of the checkout", Selected: prev == lockfile.ModeCopy},
 	}, string(prev))
 	if err != nil {
 		return "", abortErr(err)
@@ -247,7 +237,8 @@ type addPlan struct {
 
 func addDialog(opts addOpts, d Deps) (*addPlan, error) {
 	pl := &addPlan{dialog: true}
-	p := withProject(d.newPrompter(), &pl.project)
+	p := d.newPrompter()
+	defer prompt.Close(p)
 	var (
 		projRaw   string
 		prevDoms  []string
@@ -454,13 +445,13 @@ func removeChoices(lock *lockfile.Lockfile) []prompt.Option {
 	}
 	var opts []prompt.Option
 	for _, d := range slices.Sorted(maps.Keys(domains)) {
-		opts = append(opts, prompt.Option{Value: d, Label: d + " (domain)"})
+		opts = append(opts, prompt.Option{Value: d, Label: d, Tag: "domain"})
 	}
 	for _, s := range slices.Sorted(maps.Keys(skills)) {
 		if domains[s] {
 			continue
 		}
-		opts = append(opts, prompt.Option{Value: s, Label: s + " (skill)"})
+		opts = append(opts, prompt.Option{Value: s, Label: s, Tag: "skill"})
 	}
 	return opts
 }
@@ -535,11 +526,12 @@ func hookOptions(pl *addPlan, prev []string) ([]prompt.Option, error) {
 		if len(on) == 0 {
 			continue
 		}
-		label := fmt.Sprintf("%s — %s (%s)", h.Name, h.Event, strings.Join(on, ", "))
+		o := prompt.Option{Value: h.Name, Label: h.Name, Hint: fmt.Sprintf("%s (%s)", h.Event, strings.Join(on, ", ")), Selected: slices.Contains(prev, h.Name)}
 		if h.Name == loggerHook {
-			label += " — SECURITY: " + loggerWarning
+			o.Hint += " — " + loggerWarning
+			o.Tag, o.Tone = "SECURITY", prompt.ToneWarn
 		}
-		opts = append(opts, prompt.Option{Value: h.Name, Label: label, Selected: slices.Contains(prev, h.Name)})
+		opts = append(opts, o)
 	}
 	return opts, nil
 }

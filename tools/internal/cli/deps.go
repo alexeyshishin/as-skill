@@ -4,6 +4,7 @@ import (
 	"claude-harness/tools/internal/harness"
 	"claude-harness/tools/internal/iostreams"
 	"claude-harness/tools/internal/prompt"
+	"claude-harness/tools/internal/prompt/tui"
 )
 
 type Deps struct {
@@ -15,7 +16,7 @@ type Deps struct {
 
 func (d Deps) newPrompter() prompt.Prompter {
 	if d.Prompter == nil {
-		return prompt.NewHuh()
+		return tui.New()
 	}
 	return d.Prompter()
 }

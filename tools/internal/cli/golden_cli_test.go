@@ -518,7 +518,7 @@ func TestGoldenCLI(t *testing.T) {
 		_, _, err := captureBoth(t, func() error { return Dispatch([]string{"add", "--harness-root", c.h}, d) })
 		var labels []string
 		for _, o := range fp.options["domains"] {
-			labels = append(labels, o.Label)
+			labels = append(labels, o.Plain())
 		}
 		c.note("dialog domain labels (err=" + fmt.Sprint(err) + "):\n" + strings.Join(labels, "\n"))
 		c.tree()

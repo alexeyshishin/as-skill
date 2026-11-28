@@ -1,7 +1,6 @@
-package prompt
+package tui
 
 import (
-	"fmt"
 	"os"
 	"sort"
 	"strings"
@@ -155,32 +154,4 @@ func scrollOff(off, sel, total, rows int) int {
 		}
 	}
 	return min(max(off, 0), total-window)
-}
-
-func renderMatches(matches []string, sel, off, rows int) string {
-	total := len(matches)
-	if total < 2 || rows < 2 {
-		return ""
-	}
-	sel = min(max(sel, -1), total-1)
-	start, end, hidden := 0, total, 0
-	if total > rows {
-		window := rows - 1
-		start = min(max(off, 0), total-window)
-		end = start + window
-		hidden = total - window
-	}
-	lines := make([]string, 0, rows)
-	for i := start; i < end; i++ {
-		_, name := splitPath(strings.TrimSuffix(matches[i], "/"))
-		marker := "  "
-		if i == sel {
-			marker = "> "
-		}
-		lines = append(lines, marker+name+"/")
-	}
-	if hidden > 0 {
-		lines = append(lines, fmt.Sprintf("  … +%d more", hidden))
-	}
-	return strings.Join(lines, "\n")
 }

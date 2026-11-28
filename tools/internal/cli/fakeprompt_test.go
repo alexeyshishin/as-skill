@@ -117,7 +117,7 @@ func (f *fakePrompt) wantAsked(want ...string) {
 func (f *fakePrompt) labelOf(id, value string) string {
 	for _, o := range f.options[id] {
 		if o.Value == value {
-			return o.Label
+			return o.Plain()
 		}
 	}
 	return ""

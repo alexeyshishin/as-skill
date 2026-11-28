@@ -1,11 +1,10 @@
-package prompt
+package tui
 
 import (
 	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
-	"strings"
 	"testing"
 )
 
@@ -229,40 +228,6 @@ func TestScrollOff(t *testing.T) {
 	} {
 		if got := scrollOff(tc.off, tc.sel, tc.total, tc.rows); got != tc.want {
 			t.Errorf("%s: scrollOff(%d,%d,%d,%d) = %d want %d", tc.name, tc.off, tc.sel, tc.total, tc.rows, got, tc.want)
-		}
-	}
-}
-
-func TestRenderMatches(t *testing.T) {
-	many := make([]string, 15)
-	for i := range many {
-		many[i] = fmt.Sprintf("/x/d%02d/", i)
-	}
-	for _, tc := range []struct {
-		name           string
-		matches        []string
-		sel, off, rows int
-		want           string
-	}{
-		{"nil", nil, -1, 0, 10, ""},
-		{"one", []string{"/x/a/"}, -1, 0, 10, ""},
-		{"plain rows", []string{"/x/a/", "/x/b/", "/x/c/"}, -1, 0, 10, "  a/\n  b/\n  c/"},
-		{"marker", []string{"/x/a/", "/x/b/", "/x/c/"}, 1, 0, 10, "  a/\n> b/\n  c/"},
-		{"rows one", []string{"/x/a/", "/x/b/"}, -1, 0, 1, ""},
-		{"rows zero", []string{"/x/a/", "/x/b/"}, -1, 0, 0, ""},
-		{"relative", []string{"a1/", "a2/"}, -1, 0, 5, "  a1/\n  a2/"},
-		{"exactly rows", many[:10], -1, 0, 10, "  d00/\n  d01/\n  d02/\n  d03/\n  d04/\n  d05/\n  d06/\n  d07/\n  d08/\n  d09/"},
-		{"overflow top", many, -1, 0, 10, "  d00/\n  d01/\n  d02/\n  d03/\n  d04/\n  d05/\n  d06/\n  d07/\n  d08/\n  … +6 more"},
-		{"overflow offset", many, 8, 3, 10, "  d03/\n  d04/\n  d05/\n  d06/\n  d07/\n> d08/\n  d09/\n  d10/\n  d11/\n  … +6 more"},
-		{"overflow bottom", many, 14, 6, 10, "  d06/\n  d07/\n  d08/\n  d09/\n  d10/\n  d11/\n  d12/\n  d13/\n> d14/\n  … +6 more"},
-		{"off clamped", many, -1, 99, 10, "  d06/\n  d07/\n  d08/\n  d09/\n  d10/\n  d11/\n  d12/\n  d13/\n  d14/\n  … +6 more"},
-	} {
-		got := renderMatches(tc.matches, tc.sel, tc.off, tc.rows)
-		if got != tc.want {
-			t.Errorf("%s: got %q want %q", tc.name, got, tc.want)
-		}
-		if got != "" && strings.Count(got, "\n")+1 > tc.rows {
-			t.Errorf("%s: more than %d lines", tc.name, tc.rows)
 		}
 	}
 }
