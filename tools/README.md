@@ -68,25 +68,25 @@ Names and flags answer their question in advance (names — domains, `-a` — pl
 1. **Project directory** — cwd by default; `~` is expanded, the path must exist, `$HOME` is rejected.
 2. **Domains to add** — multi-select with no preselection, at least one is required. Label `name — description (needs $VAR)` plus `[installed]` (green, every skill/agent/rule/hook is in the lockfile) or `[partial N/M]` (yellow, only some); not installed stays uncolored. Domains gated by `requires_env` are rejected until the variable is set.
 3. **Customize skills?** — Confirm, default No, if the selected domains have skills. Yes → multi-select "Skills to install from <domain>", all preselected; the domain's rules, agents and hooks are installed as usual. Dialog only: `-y` excludes nothing, separately named skills are not customized. An empty selection is rejected — to skip a domain's skills entirely, do not select the domain.
-4. **Platforms** — all four; autodetected ones are preselected and marked `(detected)`, otherwise `claude` is preselected. A platform whose link directory is not in `.gitignore` is marked `[.cursor not git-ignored]` (it will be rejected in symlink mode); with `--copy` or `--force` there is no mark.
+4. **Platforms** — all four; autodetected ones are preselected and marked `(detected)`, otherwise `claude` is preselected. A platform whose link directory is not in `.gitignore` is marked `[.cursor not git-ignored]` (it will be rejected in symlink mode); with `--copy` there is no mark.
 5. **Install mode** — `symlink` (default) or `copy`.
 6. **Conflicts** — the dialog does a dry run of the install (`Installer.PlanInstall`) and asks:
    - a directory not in `.gitignore` (link mode) — a Select per platform: `drop platform <name>` (default; for a single platform it equals `abort`, so the default is `copy`) / `switch ALL platforms to copy` (the mode is one per run; the summary will show `adjusted:`) / `abort`. After each decision the dry run is repeated;
-   - foreign untracked paths — Confirm `Overwrite these N paths?`, default No. Yes → exactly these paths are overwritten (the dialog does not enable `--force`), No → `aborted`.
+   - foreign untracked paths — Confirm `Overwrite these N paths?`, default No. Yes → exactly these paths are overwritten, No → `aborted`.
 
    Reserved agent names and other errors are a hard error before anything is written.
-7. **Hooks to register** (id `hooks`) — multi-select of the hooks of the selected domains, label `name — Event (platforms)`, **nothing by default**. A hook is `domains/<d>/hooks/*.sh` with a `# register:` line (`test-gate-lib.sh` is a library). The step is skipped if there are no such hooks or no platform supports them. Registration happens after the install and the lockfile write, on the platforms from the hook's `# platforms:` line (test-gate, prettier-format, memory-bank-load — claude/codex/cursor; test-gate-record — codex/cursor; memory-bank-logger — claude only). `memory-bank-logger` carries a warning: the session transcript goes to the API, and the background `claude -p` runs with acceptEdits. `-y` and a run without the dialog do **not** register hooks. With `--dry-run` the question is asked, then `would register <name> (<Event>) in <path>` is printed.
+7. **Hooks to register** (id `hooks`) — multi-select of the hooks of the selected domains, label `name — Event (platforms)`, **nothing by default**. A hook is `domains/<d>/hooks/*.sh` with a `# register:` line (`test-gate-lib.sh` is a library). The step is skipped if there are no such hooks or no platform supports them. Registration happens after the install and the lockfile write, on the platforms from the hook's `# platforms:` line (test-gate, prettier-format, memory-bank-load — claude/codex/cursor; test-gate-record — codex/cursor; memory-bank-logger — claude only). `memory-bank-logger` carries a warning: the session transcript goes to the API, and the background `claude -p` runs with dontAsk and edits limited to `.memory-bank/`. `-y` and a run without the dialog do **not** register hooks. With `--dry-run` the question is asked, then `would register <name> (<Event>) in <path>` is printed.
 8. **Summary and "Install?"** (default Yes; for `remove` — "Remove?"). Lines: `harness:`, `project:`, `domains:`/`skills:`, `deselect:`, `platforms:`, `adjusted:`, `hooks:`, `mode:`, plus `warning:` — the checkout in cwd ≠ the binary's checkout; agents may reference deselected skills; a deselected skill is already installed and kept (`use remove`); platform capability gaps and duplicate skills; `memory-bank-logger`. Declining or Ctrl-C — nothing is written, `as-skill: error: aborted`, exit 1.
 
 `as-skill remove` with no arguments in a terminal: a multi-select of the installed domains and skills from the lockfile; platforms are asked only if the lockfile has more than one; then a summary and confirmation.
 
-### Legacy
+### Hidden flag
 
-Hidden from help: `install domain|domains|all|skill ...`, `uninstall ...`, `status` (table only, exit 0) and the flags `--platform`, `--force`, `--harness-root`. `install`/`uninstall` and `hooks enable|disable` reject `-p` equal to `$HOME`; `status` only reads and is not restricted.
+Hidden from help: `--harness-root`. `hooks enable|disable` reject `-p` equal to `$HOME`, like `add`/`remove`.
 
 ## Packages
 
-`internal/`: `cli` (dispatcher, flag parsing on `spf13/pflag`; imports `doctor`, `harness`, `install`, `lint`, `fsys`, `iostreams`, `lockfile`, `platform`, `prompt` directly); `doctor`, `lint`, `install` build on `harness`; `install` also on `render` and `hookcfg`; `render` imports `lockfile` and `platform`, `hookcfg` — only `platform`; `harness` — `frontmatter`, `fsys`, `lockfile`; the leaves are `platform`, `lockfile`, `fsys`, `frontmatter`, `iostreams`; plus `hooktest` (hook tests).
+`internal/`: `cli` (dispatcher, flag parsing on `spf13/pflag`; imports `doctor`, `harness`, `install`, `lint`, `fsys`, `iostreams`, `lockfile`, `platform`, `prompt`, `prompt/tui` directly); `doctor`, `lint`, `install` build on `harness`; `install` also on `render` and `hookcfg`; `render` imports `lockfile` and `platform`, `hookcfg` — only `platform`; `harness` — `frontmatter`, `fsys`, `lockfile`; the leaves are `platform`, `lockfile`, `fsys`, `frontmatter`, `iostreams`; plus `hooktest` (hook tests).
 
 ## Flags
 
@@ -105,6 +105,6 @@ The default platform is determined from the existing `.codex/`, `.cursor/`, `.op
 
 The lockfile is `<project>/.as-skill/lock.json`, whatever the platforms. It holds absolute paths, so keep `.as-skill/` git-ignored — `add` warns when it is not. A legacy `.claude/skills-lock.json` is read while the new file is missing and is moved on the next `add`/`remove` (a `.claude/` left empty is removed too); when the last entry is removed, the lockfile and `.as-skill/` are deleted.
 
-Link mode for `.agents`, `.codex`, `.cursor`, `.opencode` inside a git repository requires the directory to be in `.gitignore` (`git check-ignore`); otherwise it is refused — add the directory or install with `--copy` (`--force` bypasses it). `add -y` does a dry run of the install first and on any conflict (including foreign untracked paths) fails with a hint (`-a claude`, `--copy` or remove the paths) without writing anything.
+Link mode for `.agents`, `.codex`, `.cursor`, `.opencode` inside a git repository requires the directory to be in `.gitignore` (`git check-ignore`); otherwise it is refused — add the directory or install with `--copy`. `add -y` does a dry run of the install first and on any conflict (including foreign untracked paths) fails with a hint (`-a claude`, `--copy` or remove the paths) without writing anything.
 
 If a domain's `requires_env` names an unset variable (today only `obsidian` → `$OBSIDIAN_VAULT`), it is an error for an explicitly named domain/skill and a warning plus a skip for `all`. The mirror-image `requires_bin` (checked via `$PATH`) is not declared by any domain yet.

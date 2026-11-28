@@ -3,114 +3,32 @@ package cli
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
+	"claude-harness/tools/internal/iostreams"
 	"claude-harness/tools/internal/lockfile"
 )
 
-func fakeHarnessWithSkill(t *testing.T) (harnessRoot, skillDir string) {
-	t.Helper()
-	harnessRoot = t.TempDir()
-	skillDir = filepath.Join(harnessRoot, "domains", "testdomain", "skills", "myskill")
-	if err := os.MkdirAll(skillDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(skillDir, "SKILL.md"), []byte("---\nname: myskill\ndescription: test\n---\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(harnessRoot, "domains", "testdomain", "manifest.yaml"), []byte("name: testdomain\ndescription: test domain\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	markHarness(t, harnessRoot)
-	return harnessRoot, skillDir
-}
-
-func markHarness(t *testing.T, root string) {
-	t.Helper()
-	if err := os.MkdirAll(filepath.Join(root, "tools"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module claude-harness\n\ngo 1.21\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(root, "tools", "main.go"), []byte("package main\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestRunInstallDefaultsToSymlink(t *testing.T) {
-	harnessRoot, _ := fakeHarnessWithSkill(t)
-	projectRoot := t.TempDir()
-
-	if err := runCLI([]string{"install", "skill", "myskill", "--harness-root", harnessRoot, "--project", projectRoot}); err != nil {
-		t.Fatalf("Run install: %v", err)
-	}
-
-	dst := filepath.Join(projectRoot, ".claude", "skills", "myskill")
-	fi, err := os.Lstat(dst)
+func TestHelpText(t *testing.T) {
+	out, err := run(t, "help")
 	if err != nil {
-		t.Fatalf("Lstat(dst): %v", err)
+		t.Fatal(err)
 	}
-	if fi.Mode()&os.ModeSymlink == 0 {
-		t.Fatalf("expected `install` with no flag to symlink, mode=%v", fi.Mode())
+	for _, w := range []string{"add", "remove", "list", "doctor", "Advanced:", "--copy", "--dry-run", "-a, --agent", "hooks", "check"} {
+		if !strings.Contains(out, w) {
+			t.Errorf("help lacks %q", w)
+		}
 	}
-}
-
-func TestRunInstallCopyFlagProducesRealFiles(t *testing.T) {
-	harnessRoot, _ := fakeHarnessWithSkill(t)
-	projectRoot := t.TempDir()
-
-	if err := runCLI([]string{"install", "skill", "myskill", "--copy", "--harness-root", harnessRoot, "--project", projectRoot}); err != nil {
-		t.Fatalf("Run install --copy: %v", err)
-	}
-
-	dst := filepath.Join(projectRoot, ".claude", "skills", "myskill")
-	fi, err := os.Lstat(dst)
-	if err != nil {
-		t.Fatalf("Lstat(dst): %v", err)
-	}
-	if fi.Mode()&os.ModeSymlink != 0 {
-		t.Fatalf("expected `install --copy` to produce a real dir, got a symlink")
-	}
-	data, err := os.ReadFile(filepath.Join(dst, "SKILL.md"))
-	if err != nil {
-		t.Fatalf("expected copied SKILL.md to exist: %v", err)
-	}
-	if string(data) != "---\nname: myskill\ndescription: test\n---\n" {
-		t.Fatalf("copied SKILL.md content mismatch: %q", data)
+	for _, w := range []string{"install domain", "--force", "--platform", "--harness-root", "uninstall", "status"} {
+		if strings.Contains(out, w) {
+			t.Errorf("help must not mention %q", w)
+		}
 	}
 }
 
-func TestRunUninstallCopyModeRemovesRealFiles(t *testing.T) {
-	harnessRoot, _ := fakeHarnessWithSkill(t)
-	projectRoot := t.TempDir()
-
-	if err := runCLI([]string{"install", "skill", "myskill", "--copy", "--harness-root", harnessRoot, "--project", projectRoot}); err != nil {
-		t.Fatalf("Run install --copy: %v", err)
-	}
-	dst := filepath.Join(projectRoot, ".claude", "skills", "myskill")
-	if _, err := os.Lstat(dst); err != nil {
-		t.Fatalf("precondition: copied dir should exist: %v", err)
-	}
-
-	if err := runCLI([]string{"uninstall", "skill", "myskill", "--harness-root", harnessRoot, "--project", projectRoot}); err != nil {
-		t.Fatalf("Run uninstall: %v", err)
-	}
-
-	if _, err := os.Lstat(dst); !os.IsNotExist(err) {
-		t.Fatalf("expected copy-mode uninstall to remove the real files, Lstat err = %v", err)
-	}
-	lock, err := lockfile.Load(projectRoot)
-	if err != nil {
-		t.Fatalf("lockfile.Load: %v", err)
-	}
-	if _, ok := lock.Owns(dst); ok {
-		t.Fatal("expected lockfile entry to be dropped after uninstall")
-	}
-}
-
-func TestCoreLockfileMigrationInstallThenUninstall(t *testing.T) {
+func TestCoreLockfileMigrationAddThenRemove(t *testing.T) {
 	harnessRoot := t.TempDir()
 	skillDir := filepath.Join(harnessRoot, "domains", "core", "skills", "caveman")
 	if err := os.MkdirAll(skillDir, 0o755); err != nil {
@@ -122,6 +40,7 @@ func TestCoreLockfileMigrationInstallThenUninstall(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(harnessRoot, "domains", "core", "manifest.yaml"), []byte("name: core\ndescription: core skills\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	markHarness(t, harnessRoot)
 
 	projectRoot := t.TempDir()
 	dst := filepath.Join(projectRoot, ".claude", "skills", "caveman")
@@ -142,13 +61,13 @@ func TestCoreLockfileMigrationInstallThenUninstall(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := runCLI([]string{"install", "domain", "core", "--harness-root", harnessRoot, "--project", projectRoot}); err != nil {
-		t.Fatalf("Run install domain core: %v", err)
+	if err := runCLI([]string{"add", "core", "-y", "--harness-root", harnessRoot, "--project", projectRoot}); err != nil {
+		t.Fatalf("Run add core: %v", err)
 	}
 
 	afterInstall, err := lockfile.Load(projectRoot)
 	if err != nil {
-		t.Fatalf("lockfile.Load after install: %v", err)
+		t.Fatalf("lockfile.Load after add: %v", err)
 	}
 	var caveman []lockfile.Entry
 	for _, e := range afterInstall.Entries {
@@ -163,8 +82,8 @@ func TestCoreLockfileMigrationInstallThenUninstall(t *testing.T) {
 		t.Fatalf("expected migrated row to carry kind %q, got %q", "skills", caveman[0].Kind)
 	}
 
-	if err := runCLI([]string{"uninstall", "domain", "core", "--harness-root", harnessRoot, "--project", projectRoot}); err != nil {
-		t.Fatalf("Run uninstall domain core: %v", err)
+	if err := runCLI([]string{"remove", "core", "-y", "--harness-root", harnessRoot, "--project", projectRoot}); err != nil {
+		t.Fatalf("Run remove domain core: %v", err)
 	}
 
 	if _, err := os.Lstat(dst); !os.IsNotExist(err) {
@@ -172,11 +91,32 @@ func TestCoreLockfileMigrationInstallThenUninstall(t *testing.T) {
 	}
 	final, err := lockfile.Load(projectRoot)
 	if err != nil {
-		t.Fatalf("lockfile.Load after uninstall: %v", err)
+		t.Fatalf("lockfile.Load after remove: %v", err)
 	}
 	for _, e := range final.Entries {
 		if e.Domain == "core" {
-			t.Fatalf("expected no orphaned core lockfile rows after uninstall, found %+v", e)
+			t.Fatalf("expected no orphaned core lockfile rows after remove, found %+v", e)
 		}
+	}
+}
+
+func TestMainListPlatformsWritesStdout(t *testing.T) {
+	ios, out, errb := iostreams.Test()
+	if err := Main([]string{"list", "platforms"}, ios); err != nil {
+		t.Fatal(err)
+	}
+	if out.Len() == 0 || errb.Len() != 0 {
+		t.Fatalf("out=%q err=%q", out, errb)
+	}
+}
+
+func TestMainBareInvocationUsageOnStderr(t *testing.T) {
+	ios, out, errb := iostreams.Test()
+	err := Main(nil, ios)
+	if err == nil || err.Error() != "no command given" {
+		t.Fatalf("err = %v", err)
+	}
+	if out.Len() != 0 || !strings.HasPrefix(errb.String(), "as-skill — ") {
+		t.Fatalf("out=%q err=%q", out, errb)
 	}
 }

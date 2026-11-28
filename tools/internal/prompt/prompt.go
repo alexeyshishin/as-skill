@@ -2,6 +2,7 @@ package prompt
 
 import (
 	"errors"
+	"io"
 	"os"
 
 	"github.com/mattn/go-isatty"
@@ -17,8 +18,26 @@ const (
 
 type Option struct {
 	Value, Label string
+	Hint, Tag    string
 	Selected     bool
 	Tone         Tone
+}
+
+func (o Option) Plain() string {
+	s := o.Label
+	if o.Hint != "" {
+		s += " — " + o.Hint
+	}
+	if o.Tag != "" {
+		s += " [" + o.Tag + "]"
+	}
+	return s
+}
+
+func Close(p Prompter) {
+	if c, ok := p.(io.Closer); ok {
+		_ = c.Close()
+	}
 }
 
 type Prompter interface {

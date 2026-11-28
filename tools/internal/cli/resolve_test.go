@@ -122,19 +122,3 @@ func TestDetectPlatforms(t *testing.T) {
 		t.Fatalf("union/order: %v", got)
 	}
 }
-
-func TestParseAddArgs(t *testing.T) {
-	o, err := parseAddArgs("add", []string{"git", "-a", "claude,codex", "--agent=cursor", "--platform", "opencode", "-p", "x", "--copy", "-y", "--dry-run", "--force", "--harness-root", "h", "core"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !reflect.DeepEqual(o.names, []string{"git", "core"}) || len(o.agents) != 3 || !o.projectSet || !o.copy || !o.yes || !o.dryRun || !o.force || o.harnessRoot != "h" {
-		t.Fatalf("%+v", o)
-	}
-	if _, err := parseAddArgs("add", []string{"--bogus"}); err == nil {
-		t.Fatal("unknown flag accepted")
-	}
-	if _, err := parseAddArgs("add", []string{"-p"}); err == nil {
-		t.Fatal("missing value accepted")
-	}
-}

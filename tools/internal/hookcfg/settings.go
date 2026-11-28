@@ -101,10 +101,6 @@ type Unregistered struct {
 	Hook  string
 }
 
-func removeHookRegistrations(data []byte, projectRoot string, names map[string]bool) ([]byte, []Unregistered, error) {
-	return RemoveRegistrations(data, projectRoot, names, platform.Claude)
-}
-
 func RemoveRegistrations(data []byte, projectRoot string, names map[string]bool, p platform.ID) ([]byte, []Unregistered, error) {
 	dirRel, flat := hookDirRel(p), p == platform.Cursor
 	if !json.Valid(data) {
@@ -230,10 +226,6 @@ func hookDirRel(p platform.ID) string {
 func claudeHooksDir() string {
 	spec, _ := platform.Get(platform.Claude)
 	return spec.Hooks.Dir
-}
-
-func ownedHook(handler json.RawMessage, projectRoot string, names map[string]bool) (string, bool) {
-	return ownedHookIn(handler, projectRoot, names, claudeHooksDir())
 }
 
 func ownedHookIn(handler json.RawMessage, projectRoot string, names map[string]bool, dirRel string) (string, bool) {
@@ -494,38 +486,4 @@ func HookFiles(dir string, names []string, p platform.ID) ([]HookReg, error) {
 		}
 	}
 	return regs, nil
-}
-
-func WriteFileAtomic(path string, data []byte) error {
-	target, err := filepath.EvalSymlinks(path)
-	if err != nil {
-		return err
-	}
-	info, err := os.Stat(target)
-	if err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(filepath.Dir(target), filepath.Base(target)+".*")
-	if err != nil {
-		return err
-	}
-	tmpName := tmp.Name()
-	if _, err := tmp.Write(data); err != nil {
-		tmp.Close()
-		os.Remove(tmpName)
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		os.Remove(tmpName)
-		return err
-	}
-	if err := os.Chmod(tmpName, info.Mode().Perm()); err != nil {
-		os.Remove(tmpName)
-		return err
-	}
-	if err := os.Rename(tmpName, target); err != nil {
-		os.Remove(tmpName)
-		return err
-	}
-	return nil
 }

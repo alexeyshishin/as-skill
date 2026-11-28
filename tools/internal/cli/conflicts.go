@@ -8,6 +8,7 @@ import (
 
 	"claude-harness/tools/internal/harness"
 	"claude-harness/tools/internal/install"
+	"claude-harness/tools/internal/iostreams"
 	"claude-harness/tools/internal/lockfile"
 	"claude-harness/tools/internal/platform"
 	"claude-harness/tools/internal/prompt"
@@ -51,11 +52,12 @@ func conflictsError(cs []install.ConflictError) error {
 	return fmt.Errorf("%s\nhint: %s (nothing written)", strings.Join(lines, "\n"), strings.Join(hints, "; "))
 }
 
-func (pl *addPlan) newInstaller(opts addOpts) *install.Installer {
+func (pl *addPlan) newInstaller(opts addOpts, ios *iostreams.IOStreams) *install.Installer {
 	return &install.Installer{
 		HarnessRoot: pl.harness, ProjectRoot: pl.project,
-		DryRun: opts.dryRun, Force: opts.force, Mode: pl.mode, Lock: pl.lock, Platforms: pl.plats,
+		DryRun: opts.dryRun, Mode: pl.mode, Lock: pl.lock, Platforms: pl.plats,
 		ExcludeSkills: pl.exclude, Overwrite: pl.overwrite,
+		Reporter: install.Reporter{IO: ios},
 	}
 }
 
@@ -93,10 +95,10 @@ func pathList(project string, paths []string) string {
 	return strings.Join(lines, "\n")
 }
 
-func resolveConflicts(p prompt.Prompter, opts addOpts, pl *addPlan, prev map[string]string) (bool, error) {
+func resolveConflicts(p prompt.Prompter, opts addOpts, pl *addPlan, prev map[string]string, ios *iostreams.IOStreams) (bool, error) {
 	asked, overwritten := false, false
 	for {
-		cs, err := collectConflicts(pl.newInstaller(opts), pl.reg, pl.sel)
+		cs, err := collectConflicts(pl.newInstaller(opts, ios), pl.reg, pl.sel)
 		if err != nil {
 			return asked, err
 		}
@@ -167,7 +169,7 @@ func resolveGuard(p prompt.Prompter, pl *addPlan, roots []string, prev map[strin
 		fmt.Sprintf("%s: %s not git-ignored, symlinks there would be committed", target, strings.Join(mine, ", ")),
 		[]prompt.Option{
 			{Value: "drop", Label: "drop platform " + string(target), Selected: def == "drop"},
-			{Value: "copy", Label: "switch ALL platforms to copy (one install mode per run — symlinks for the other platforms become copies too)", Selected: def == "copy"},
+			{Value: "copy", Label: "switch ALL platforms to copy", Hint: "one install mode per run — symlinks for the other platforms become copies too", Selected: def == "copy"},
 			{Value: "abort", Label: "abort", Selected: def == "abort"},
 		}, def)
 	if err != nil {

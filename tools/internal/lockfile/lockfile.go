@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"claude-harness/tools/internal/fsys"
 )
 
 type Mode string
@@ -265,7 +267,7 @@ func (lf *Lockfile) Save(projectRoot string) error {
 		return err
 	}
 	data = append(data, '\n')
-	if err := os.WriteFile(Path(projectRoot), data, 0o644); err != nil {
+	if err := fsys.WriteFileAtomic(Path(projectRoot), data, 0o644); err != nil {
 		return err
 	}
 	return removeWithDir(legacyPath(projectRoot))

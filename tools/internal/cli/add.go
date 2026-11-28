@@ -37,7 +37,7 @@ func runAdd(args []string, d Deps) error {
 	}
 	projectRoot, reg, sel, lock, plats, mode := pl.project, pl.reg, pl.sel, pl.lock, pl.plats, pl.mode
 	detected := pl.detected || pl.dialog
-	in := pl.newInstaller(opts)
+	in := pl.newInstaller(opts, ios)
 
 	if detected && mode == lockfile.ModeLink {
 		kinds := []lockfile.Kind{lockfile.KindSkills, lockfile.KindAgents, lockfile.KindRules, lockfile.KindHooks}

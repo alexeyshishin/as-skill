@@ -57,7 +57,7 @@ func runRemove(args []string, d Deps) error {
 	)
 	var pr prompt.Prompter
 	if dlg {
-		pr = withProject(d.newPrompter(), &projectRoot)
+		pr = d.newPrompter()
 	}
 	nameArgs := len(opts.names) > 0
 	names := opts.names
@@ -140,6 +140,7 @@ func runRemove(args []string, d Deps) error {
 			return false, nil
 		},
 	})
+	prompt.Close(pr)
 	if err != nil {
 		return err
 	}

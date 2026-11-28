@@ -105,8 +105,16 @@ if [ -n "$HOME" ]; then
             as_skill_ensure_guard "$HOME/.zshrc"
             ;;
         */bash)
-            as_skill_ensure_guard "$HOME/.bash_profile"
+            as_skill_bash_login="$HOME/.bash_profile"
+            for as_skill_f in "$HOME/.bash_profile" "$HOME/.bash_login" "$HOME/.profile"; do
+                if [ -f "$as_skill_f" ]; then
+                    as_skill_bash_login="$as_skill_f"
+                    break
+                fi
+            done
+            as_skill_ensure_guard "$as_skill_bash_login"
             as_skill_ensure_guard "$HOME/.bashrc"
+            unset as_skill_bash_login as_skill_f
             ;;
         */fish)
             as_skill_fish_shell=1

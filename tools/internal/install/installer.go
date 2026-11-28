@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"claude-harness/tools/internal/fsys"
-	"claude-harness/tools/internal/harness"
 	"claude-harness/tools/internal/lockfile"
 	"claude-harness/tools/internal/platform"
 )
@@ -17,7 +16,6 @@ type Installer struct {
 	HarnessRoot string
 	ProjectRoot string
 	DryRun      bool
-	Force       bool
 	Mode        lockfile.Mode
 	Lock        *lockfile.Lockfile
 	Platforms   []platform.ID
@@ -183,14 +181,6 @@ func (in *Installer) dropLinksUnder(kind lockfile.Kind, src, dst string) {
 			}
 		}
 	}
-}
-
-func (in *Installer) InstallDomain(reg *harness.Registry, name string, strict bool) error {
-	return in.InstallAll(reg, []DomainReq{{Name: name, Strict: strict}}, nil)
-}
-
-func (in *Installer) InstallSkill(reg *harness.Registry, name string) error {
-	return in.InstallAll(reg, nil, []string{name})
 }
 
 func (in *Installer) report(scope, kind, dest string, n int) {

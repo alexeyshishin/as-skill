@@ -105,33 +105,6 @@ func TestUninstallDomainUnregistersItsHooksFromSettings(t *testing.T) {
 	}
 }
 
-func TestUninstallDomainKeepsRegistrationOfUntrackedHook(t *testing.T) {
-	reg, harnessRoot := hooksHarness(t)
-	projectRoot := t.TempDir()
-	hooks := filepath.Join(projectRoot, ".claude", "hooks")
-	if err := os.MkdirAll(hooks, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(hooks, "gate.sh"), []byte("mine\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	settings := filepath.Join(projectRoot, ".claude", "settings.json")
-	if err := os.WriteFile(settings, []byte(registeredSettings), 0o644); err != nil {
-		t.Fatal(err)
-	}
-
-	in := &Installer{HarnessRoot: harnessRoot, ProjectRoot: projectRoot, Mode: "copy", Lock: &lockfile.Lockfile{}}
-	if err := in.UninstallDomain(reg, "alpha"); err != nil {
-		t.Fatalf("UninstallDomain: %v", err)
-	}
-	if data, _ := os.ReadFile(settings); string(data) != registeredSettings {
-		t.Fatalf("hooks not tracked by as-skill must keep their registration, got:\n%s", data)
-	}
-	if _, err := os.Stat(filepath.Join(hooks, "gate.sh")); err != nil {
-		t.Fatalf("untracked hook file must survive: %v", err)
-	}
-}
-
 func TestUninstallDomainWithoutSettingsOrBrokenSettingsStillUninstalls(t *testing.T) {
 	for name, content := range map[string]*string{"absent": nil, "broken": ptr("{oops")} {
 		t.Run(name, func(t *testing.T) {

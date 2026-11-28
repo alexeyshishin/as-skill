@@ -208,3 +208,28 @@ func TestRemoveAllAtIgnoresKind(t *testing.T) {
 		t.Fatalf("%+v", lf.Entries)
 	}
 }
+
+func TestSaveAtomic(t *testing.T) {
+	root := t.TempDir()
+	lock := &Lockfile{}
+	lock.Record(Entry{Domain: "git", Kind: "skill", Name: "a", Mode: "link", Path: "/p/a"})
+	if err := lock.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	lock.Record(Entry{Domain: "git", Kind: "skill", Name: "b", Mode: "link", Path: "/p/b"})
+	if err := lock.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := Load(root)
+	if err != nil || len(loaded.Entries) != 2 {
+		t.Fatalf("load: %v %+v", err, loaded)
+	}
+	fi, err := os.Stat(Path(root))
+	if err != nil || fi.Mode().Perm() != 0o644 {
+		t.Fatalf("mode: %v %v", fi, err)
+	}
+	ents, _ := os.ReadDir(filepath.Dir(Path(root)))
+	if len(ents) != 1 {
+		t.Fatalf("leftover files: %v", ents)
+	}
+}

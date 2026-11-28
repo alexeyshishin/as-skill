@@ -11,7 +11,7 @@ import (
 
 func runDoctor(args []string, d Deps) error {
 	ios := d.IO
-	opts, err := parseStatusArgs(args)
+	opts, err := parseDoctorArgs(args)
 	if err != nil {
 		return err
 	}

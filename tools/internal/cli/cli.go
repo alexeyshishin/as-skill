@@ -1,11 +1,35 @@
 package cli
 
 import (
+	"claude-harness/tools/internal/harness"
 	"claude-harness/tools/internal/iostreams"
+	"claude-harness/tools/internal/prompt"
+	"claude-harness/tools/internal/prompt/tui"
 	"errors"
 	"fmt"
 	"io"
 )
+
+type Deps struct {
+	IO          *iostreams.IOStreams
+	Prompter    func() prompt.Prompter
+	Interactive func() bool
+	Locator     harness.Locator
+}
+
+func (d Deps) newPrompter() prompt.Prompter {
+	if d.Prompter == nil {
+		return tui.New()
+	}
+	return d.Prompter()
+}
+
+func (d Deps) interactive() bool {
+	if d.Interactive == nil {
+		return prompt.IsInteractive()
+	}
+	return d.Interactive()
+}
 
 func Run(args []string) error { return Main(args, iostreams.Std()) }
 
@@ -25,14 +49,8 @@ func Dispatch(args []string, d Deps) error {
 		return runAdd(args[1:], d)
 	case "remove":
 		return runRemove(args[1:], d)
-	case "install":
-		return runInstall(args[1:], d)
-	case "uninstall":
-		return runUninstall(args[1:], d)
 	case "list":
 		return runList(args[1:], d)
-	case "status":
-		return runStatus(args[1:], d)
 	case "doctor":
 		return runDoctor(args[1:], d)
 	case "hooks":

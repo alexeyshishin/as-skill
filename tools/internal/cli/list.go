@@ -12,14 +12,6 @@ import (
 	"claude-harness/tools/internal/platform"
 )
 
-func parseListArgs(args []string) (project, harnessRoot string, pos []string, err error) {
-	fs := newFlagSet()
-	fs.StringVarP(&project, "project", "p", ".", "")
-	fs.StringVar(&harnessRoot, "harness-root", "", "")
-	pos, err = parseFlags(fs, args)
-	return project, harnessRoot, pos, err
-}
-
 func runList(args []string, d Deps) error {
 	ios := d.IO
 	what := "all"

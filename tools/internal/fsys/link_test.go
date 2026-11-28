@@ -131,7 +131,7 @@ func TestLinkOneRefusesUntrackedExistingContentWithoutForce(t *testing.T) {
 	}
 	_, err := LinkOne(src, dst, false, false, untracked)
 	if err == nil {
-		t.Fatal("expected error refusing untracked existing content without --force")
+		t.Fatal("expected error refusing untracked existing content without force")
 	}
 
 	got, readErr := os.ReadFile(dst)
@@ -214,7 +214,7 @@ func TestLinkOneForeignErrorTypedWithUnchangedText(t *testing.T) {
 	if !errors.As(err, &fe) || fe.Path != dst {
 		t.Fatalf("want *ForeignError for %s, got %v", dst, err)
 	}
-	if want := dst + " exists, not tracked by as-skill, use --force"; err.Error() != want {
+	if want := dst + " exists, not tracked by as-skill"; err.Error() != want {
 		t.Fatalf("text = %q, want %q", err.Error(), want)
 	}
 }

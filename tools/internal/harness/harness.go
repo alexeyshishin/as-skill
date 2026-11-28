@@ -32,6 +32,27 @@ type Manifest struct {
 	Targets     map[string]string
 }
 
+func manifestList(path string, lines []string, i int, key string) ([]string, int, error) {
+	rest := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(lines[i]), key+":"))
+	i++
+	if rest == "[]" {
+		return nil, i, nil
+	}
+	if rest != "" {
+		return nil, i, fmt.Errorf("%s: %s must be a dash list or [] — got %q", path, key, rest)
+	}
+	var out []string
+	for i < len(lines) {
+		t := strings.TrimSpace(lines[i])
+		if !strings.HasPrefix(t, "- ") {
+			break
+		}
+		out = append(out, strings.TrimSpace(strings.TrimPrefix(t, "- ")))
+		i++
+	}
+	return out, i, nil
+}
+
 func ParseManifest(path string) (*Manifest, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -55,33 +76,19 @@ func ParseManifest(path string) (*Manifest, error) {
 			m.Description = strings.TrimSpace(strings.TrimPrefix(trimmed, "description:"))
 			i++
 		case strings.HasPrefix(trimmed, "requires_env:"):
-			rest := strings.TrimSpace(strings.TrimPrefix(trimmed, "requires_env:"))
-			i++
-			if rest != "" {
-				continue
+			list, next, err := manifestList(path, lines, i, "requires_env")
+			if err != nil {
+				return nil, err
 			}
-			for i < len(lines) {
-				t := strings.TrimSpace(lines[i])
-				if !strings.HasPrefix(t, "- ") {
-					break
-				}
-				m.RequiresEnv = append(m.RequiresEnv, strings.TrimSpace(strings.TrimPrefix(t, "- ")))
-				i++
-			}
+			m.RequiresEnv = append(m.RequiresEnv, list...)
+			i = next
 		case strings.HasPrefix(trimmed, "requires_bin:"):
-			rest := strings.TrimSpace(strings.TrimPrefix(trimmed, "requires_bin:"))
-			i++
-			if rest != "" {
-				continue
+			list, next, err := manifestList(path, lines, i, "requires_bin")
+			if err != nil {
+				return nil, err
 			}
-			for i < len(lines) {
-				t := strings.TrimSpace(lines[i])
-				if !strings.HasPrefix(t, "- ") {
-					break
-				}
-				m.RequiresBin = append(m.RequiresBin, strings.TrimSpace(strings.TrimPrefix(t, "- ")))
-				i++
-			}
+			m.RequiresBin = append(m.RequiresBin, list...)
+			i = next
 		case strings.HasPrefix(trimmed, "targets:"):
 			i++
 			for i < len(lines) {
@@ -101,7 +108,8 @@ func ParseManifest(path string) (*Manifest, error) {
 				i++
 			}
 		default:
-			i++
+			key, _, _ := strings.Cut(trimmed, ":")
+			return nil, fmt.Errorf("%s: unknown top-level key %q", path, key)
 		}
 	}
 	if m.Name == "" {

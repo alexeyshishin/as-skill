@@ -332,12 +332,6 @@ func TestGitignoreGuard(t *testing.T) {
 		t.Fatal("refused install placed files")
 	}
 
-	in := newInst(root, project, "link", &lockfile.Lockfile{}, platform.Codex)
-	in.Force = true
-	if err := in.InstallDomain(reg, "alpha", true); err != nil {
-		t.Fatalf("--force: %v", err)
-	}
-
 	p4 := t.TempDir()
 	gitInit(t, p4)
 	if err := newInst(root, p4, "copy", &lockfile.Lockfile{}, platform.Codex).InstallDomain(reg, "alpha", true); err != nil {

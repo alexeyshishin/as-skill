@@ -79,8 +79,8 @@ done -> <P>/.claude
 dialog domain labels (err=aborted):
 alpha — alpha domain [installed]
 beta — beta domain [installed]
-binned — binned domain (needs golden-missing-bin-xyz on $PATH)
-gated — gated domain (needs $GOLDEN_GATE_VAR)
+binned — binned domain [needs golden-missing-bin-xyz on $PATH]
+gated — gated domain [needs $GOLDEN_GATE_VAR]
 
 ### tree
 .as-skill/lock.json
