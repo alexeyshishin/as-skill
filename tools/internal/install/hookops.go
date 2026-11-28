@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"claude-harness/tools/internal/fsys"
 	"claude-harness/tools/internal/hookcfg"
 	"claude-harness/tools/internal/platform"
 )
@@ -49,7 +50,7 @@ func (in *Installer) unregisterHooksFor(p platform.ID, hookNames []string) {
 	if in.DryRun {
 		return
 	}
-	if err := hookcfg.WriteFileAtomic(path, out); err != nil {
+	if err := fsys.WriteFileAtomic(path, out, 0o644); err != nil {
 		fmt.Fprintf(in.Stderr(), "as-skill: warning: failed updating %s: %v\n", path, err)
 	}
 }
@@ -131,10 +132,7 @@ func (in *Installer) applyRegs(p platform.ID, regs []hookcfg.HookReg) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	if _, serr := os.Stat(path); serr != nil {
-		return os.WriteFile(path, out, 0o644)
-	}
-	return hookcfg.WriteFileAtomic(path, out)
+	return fsys.WriteFileAtomic(path, out, 0o644)
 }
 
 func (in *Installer) DisableHooks(p platform.ID, names []string) error {
