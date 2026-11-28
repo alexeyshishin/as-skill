@@ -174,13 +174,6 @@ func (in *Installer) unignored(c gitCache, root string) bool {
 	return !ok
 }
 
-func (in *Installer) guardRootErr(c gitCache, root string) error {
-	if cf := in.rootConflict(c, root); cf != nil {
-		return cf
-	}
-	return nil
-}
-
 func (in *Installer) dstRoot(dst string) (string, bool) {
 	rel, err := filepath.Rel(in.ProjectRoot, dst)
 	if err != nil {

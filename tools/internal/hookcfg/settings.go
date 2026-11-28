@@ -101,10 +101,6 @@ type Unregistered struct {
 	Hook  string
 }
 
-func removeHookRegistrations(data []byte, projectRoot string, names map[string]bool) ([]byte, []Unregistered, error) {
-	return RemoveRegistrations(data, projectRoot, names, platform.Claude)
-}
-
 func RemoveRegistrations(data []byte, projectRoot string, names map[string]bool, p platform.ID) ([]byte, []Unregistered, error) {
 	dirRel, flat := hookDirRel(p), p == platform.Cursor
 	if !json.Valid(data) {
@@ -230,10 +226,6 @@ func hookDirRel(p platform.ID) string {
 func claudeHooksDir() string {
 	spec, _ := platform.Get(platform.Claude)
 	return spec.Hooks.Dir
-}
-
-func ownedHook(handler json.RawMessage, projectRoot string, names map[string]bool) (string, bool) {
-	return ownedHookIn(handler, projectRoot, names, claudeHooksDir())
 }
 
 func ownedHookIn(handler json.RawMessage, projectRoot string, names map[string]bool, dirRel string) (string, bool) {

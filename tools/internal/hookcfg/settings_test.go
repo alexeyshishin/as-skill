@@ -5,6 +5,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"claude-harness/tools/internal/platform"
 )
 
 const registeredSettings = `{
@@ -42,9 +44,9 @@ func keysOf(t *testing.T, raw []byte) []string {
 
 func TestRemoveHookRegistrationsDropsOnlyOwnedHandlers(t *testing.T) {
 	names := map[string]bool{"load.sh": true, "gate.sh": true, "fmt.sh": true}
-	out, removed, err := removeHookRegistrations([]byte(registeredSettings), "/proj", names)
+	out, removed, err := RemoveRegistrations([]byte(registeredSettings), "/proj", names, platform.Claude)
 	if err != nil {
-		t.Fatalf("removeHookRegistrations: %v", err)
+		t.Fatalf("RemoveRegistrations: %v", err)
 	}
 
 	wantRemoved := map[string]bool{"SessionStart/load.sh": true, "Stop/gate.sh": true, "PostToolUse/fmt.sh": true}
@@ -87,7 +89,7 @@ func TestRemoveHookRegistrationsDropsOnlyOwnedHandlers(t *testing.T) {
 
 func TestRemoveHookRegistrationsDropsEmptyHooksKey(t *testing.T) {
 	in := `{"model":"opus","hooks":{"Stop":[{"hooks":[{"type":"command","command":"\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/gate.sh"}]}]}}`
-	out, removed, err := removeHookRegistrations([]byte(in), "/proj", map[string]bool{"gate.sh": true})
+	out, removed, err := RemoveRegistrations([]byte(in), "/proj", map[string]bool{"gate.sh": true}, platform.Claude)
 	if err != nil || len(removed) != 1 {
 		t.Fatalf("err=%v removed=%+v", err, removed)
 	}
@@ -116,7 +118,7 @@ func TestRemoveHookRegistrationsCommandForms(t *testing.T) {
 	}
 	for _, c := range cases {
 		in := `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"` + c.cmd + `"}]}]}}`
-		_, removed, err := removeHookRegistrations([]byte(in), "/proj", names)
+		_, removed, err := RemoveRegistrations([]byte(in), "/proj", names, platform.Claude)
 		if err != nil {
 			t.Fatalf("%s: %v", c.cmd, err)
 		}
@@ -136,13 +138,13 @@ func TestRemoveHookRegistrationsLeavesUnexpectedShapesAlone(t *testing.T) {
 		`{"hooks":{"Stop":[1,"a",{"hooks":"nope"},{"matcher":"x"}]}}`,
 		`{"hooks":{"Stop":null}}`,
 	} {
-		out, removed, err := removeHookRegistrations([]byte(in), "/proj", names)
+		out, removed, err := RemoveRegistrations([]byte(in), "/proj", names, platform.Claude)
 		if err != nil || len(removed) != 0 || string(out) != in {
 			t.Errorf("%s: expected untouched input, got out=%q removed=%+v err=%v", in, out, removed, err)
 		}
 	}
 	for _, in := range []string{`{oops`, `[]`, `"str"`, ``} {
-		if _, _, err := removeHookRegistrations([]byte(in), "/proj", names); err == nil {
+		if _, _, err := RemoveRegistrations([]byte(in), "/proj", names, platform.Claude); err == nil {
 			t.Errorf("%q: expected an error", in)
 		}
 	}
@@ -150,7 +152,7 @@ func TestRemoveHookRegistrationsLeavesUnexpectedShapesAlone(t *testing.T) {
 
 func TestRemoveHookRegistrationsKeepsKeyBytes(t *testing.T) {
 	in := `{"env":{"A&B":"<x>"},"hooks":{"Stop":[{"hooks":[{"type":"command","command":".claude/hooks/x.sh"}]}]},"n":1.50}`
-	out, _, err := removeHookRegistrations([]byte(in), "/proj", map[string]bool{"x.sh": true})
+	out, _, err := RemoveRegistrations([]byte(in), "/proj", map[string]bool{"x.sh": true}, platform.Claude)
 	if err != nil {
 		t.Fatal(err)
 	}
