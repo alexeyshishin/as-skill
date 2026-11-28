@@ -35,7 +35,7 @@ func runHooks(args []string, d Deps) error {
 	if err != nil {
 		return err
 	}
-	in := &install.Installer{ProjectRoot: projectRoot, DryRun: opts.dryRun, Lock: &lockfile.Lockfile{}}
+	in := &install.Installer{ProjectRoot: projectRoot, DryRun: opts.dryRun, Lock: &lockfile.Lockfile{}, Reporter: install.Reporter{IO: d.IO}}
 	if len(opts.domains) > 0 {
 		return runHooksDomain(in, verb, positionals, opts, plats, d)
 	}

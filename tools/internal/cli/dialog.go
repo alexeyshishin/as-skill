@@ -339,7 +339,7 @@ func addDialog(opts addOpts, d Deps) (*addPlan, error) {
 		func() (bool, error) {
 			pl.plats, pl.mode = append([]platform.ID(nil), rawPlats...), rawMode
 			pl.overwrite, pl.adjust = nil, nil
-			return resolveConflicts(p, opts, pl, prevRes)
+			return resolveConflicts(p, opts, pl, prevRes, d.IO)
 		},
 		func() (bool, error) {
 			pl.hooks = nil
