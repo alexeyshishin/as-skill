@@ -3,6 +3,8 @@ package harness
 import (
 	"os"
 	"path/filepath"
+	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -127,4 +129,33 @@ func chdir(t *testing.T, dir string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.Chdir(old) })
+}
+
+func TestParseManifestStrict(t *testing.T) {
+	cases := []struct {
+		name, body, wantErr string
+		env                 []string
+	}{
+		{"flow-env", "name: x\nrequires_env: [A, B]\n", "requires_env must be a dash list or []", nil},
+		{"flow-bin", "name: x\nrequires_bin: [git]\n", "requires_bin must be a dash list or []", nil},
+		{"empty-flow", "name: x\nrequires_env: []\nrequires_bin: []\n", "", nil},
+		{"dash", "name: x\n# c\n\nrequires_env:\n  - A\n  - B\n", "", []string{"A", "B"}},
+		{"unknown", "name: x\nrequires_envs: []\n", `unknown top-level key "requires_envs"`, nil},
+	}
+	for _, c := range cases {
+		p := filepath.Join(t.TempDir(), "manifest.yaml")
+		if err := os.WriteFile(p, []byte(c.body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		m, err := ParseManifest(p)
+		if c.wantErr != "" {
+			if err == nil || !strings.Contains(err.Error(), c.wantErr) || !strings.Contains(err.Error(), p) {
+				t.Errorf("%s: err = %v, want %q naming file", c.name, err, c.wantErr)
+			}
+			continue
+		}
+		if err != nil || !reflect.DeepEqual(m.RequiresEnv, c.env) {
+			t.Errorf("%s: m=%+v err=%v", c.name, m, err)
+		}
+	}
 }
