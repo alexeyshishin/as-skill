@@ -253,7 +253,7 @@ func TestGoldenCLI(t *testing.T) {
 	goldenCase(t, "remove_no_harness", func(c *gcase) {
 		c.run(c.std("add", "alpha", "-y")...)
 		c.run("remove", "alpha", "-y", "-p", c.p, "--harness-root", filepath.Join(c.p, "nowhere"))
-		c.deps = noHarness(t)
+		c.deps = noHarness(c.t)
 		c.run("remove", "alpha", "-y", "-p", c.p)
 		c.tree()
 	})
@@ -282,7 +282,7 @@ func TestGoldenCLI(t *testing.T) {
 		c.run(c.std("doctor")...)
 	})
 	goldenCase(t, "check_clean", func(c *gcase) {
-		t.Chdir(c.h)
+		c.t.Chdir(c.h)
 		c.run("check")
 	})
 	goldenCase(t, "hooks_claude", func(c *gcase) {
