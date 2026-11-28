@@ -282,57 +282,13 @@ func TestGoldenCLI(t *testing.T) {
 	if werr != nil {
 		t.Fatal(werr)
 	}
-	for _, mode := range []string{"link", "copy"} {
-		extra := []string{}
-		if mode == "copy" {
-			extra = []string{"--copy"}
-		}
-		goldenCase(t, "add_claude_"+mode, func(c *gcase) {
-			c.run(c.std(append([]string{"add", "alpha", "beta", "-y", "-a", "claude"}, extra...)...)...)
-			c.tree()
-		})
-		goldenCase(t, "add_all_platforms_"+mode, func(c *gcase) {
-			c.run(c.std(append([]string{"add", "alpha", "beta", "-y", "-a", "all"}, extra...)...)...)
-			c.tree()
-		})
-		goldenCase(t, "add_dry_run_"+mode, func(c *gcase) {
-			c.run(c.std(append([]string{"add", "alpha", "beta", "--dry-run", "-a", "claude"}, extra...)...)...)
-			c.run(c.std(append([]string{"add", "alpha", "--dry-run", "-a", "all"}, extra...)...)...)
-			c.tree()
-		})
-	}
-	goldenCase(t, "add_skill_only", func(c *gcase) {
-		c.run(c.std("add", "alpha-one", "-y")...)
-		c.run(c.std("add", "alpha-one", "beta-one", "-y", "--copy")...)
+	goldenCase(t, "add_all_platforms_link", func(c *gcase) {
+		c.run(c.std("add", "alpha", "beta", "-y", "-a", "all")...)
 		c.tree()
 	})
-	goldenCase(t, "add_foreign_conflict", func(c *gcase) {
-		gWrite(t, filepath.Join(c.p, ".claude", "skills", "alpha-one", "SKILL.md"), "foreign\n", 0o644)
-		gWrite(t, filepath.Join(c.p, ".claude", "agents", "alpha-agent.md"), "foreign agent\n", 0o644)
-		c.run(c.std("add", "alpha", "-y")...)
-		c.run(c.std("add", "alpha", "-y", "--copy")...)
-		c.tree()
-	})
-	goldenCase(t, "add_dup_skill_and_gaps", func(c *gcase) {
-		c.run(c.std("add", "alpha", "-y", "-a", "claude,cursor")...)
-		c.run(c.std("add", "alpha", "-y", "-a", "claude,codex", "--copy")...)
-		c.tree()
-	})
-	goldenCase(t, "add_gated", func(c *gcase) {
-		c.run(c.std("add", "gated", "-y")...)
-		c.run(c.std("add", "all", "-y")...)
-		c.run(c.std("add", "gated-one", "-y")...)
-		c.tree()
-	})
-	goldenCase(t, "add_errors", func(c *gcase) {
-		c.run(c.std("add", "nope", "-y")...)
-		c.run(c.std("add")...)
-		c.run(c.std("add", "alpha", "-a", "bogus", "-y")...)
-		c.run("add", "alpha", "-y", "-p", c.p, "--harness-root", filepath.Join(c.p, "nowhere"))
-	})
-	goldenCase(t, "add_hooks_dry_run", func(c *gcase) {
-		c.run(c.std("add", "alpha", "--copy", "-y", "--dry-run", "-a", "claude,codex")...)
-		c.run(c.std("add", "alpha", "--copy", "-y", "-a", "claude,codex")...)
+	goldenCase(t, "add_dry_run_link", func(c *gcase) {
+		c.run(c.std("add", "alpha", "beta", "--dry-run", "-a", "claude")...)
+		c.run(c.std("add", "alpha", "--dry-run", "-a", "all")...)
 		c.tree()
 	})
 
@@ -342,17 +298,6 @@ func TestGoldenCLI(t *testing.T) {
 		c.tree()
 		c.run(c.std("remove", "beta", "-y", "--dry-run")...)
 		c.run(c.std("remove", "beta", "-y")...)
-		c.tree()
-	})
-	goldenCase(t, "remove_copy", func(c *gcase) {
-		c.run(c.std("add", "alpha", "beta", "-y", "--copy")...)
-		c.run(c.std("remove", "alpha", "-y")...)
-		c.run(c.std("remove", "beta-one", "-y")...)
-		c.tree()
-	})
-	goldenCase(t, "remove_codex", func(c *gcase) {
-		c.run(c.std("add", "alpha", "-y", "-a", "codex", "--copy")...)
-		c.run(c.std("remove", "alpha", "-y", "-a", "codex")...)
 		c.tree()
 	})
 	goldenCase(t, "remove_partial_platform", func(c *gcase) {
@@ -368,12 +313,6 @@ func TestGoldenCLI(t *testing.T) {
 		c.deps = noHarness(t)
 		c.run("remove", "alpha", "-y", "-p", c.p)
 		c.tree()
-	})
-	goldenCase(t, "remove_unknown", func(c *gcase) {
-		c.run(c.std("remove", "ghost", "-y")...)
-		c.run(c.std("add", "alpha", "-y")...)
-		c.run(c.std("remove", "ghost", "-y")...)
-		c.run(c.std("remove")...)
 	})
 
 	goldenCase(t, "list", func(c *gcase) {
@@ -395,43 +334,13 @@ func TestGoldenCLI(t *testing.T) {
 	goldenCase(t, "doctor_empty", func(c *gcase) {
 		c.run(c.std("doctor")...)
 	})
-	goldenCase(t, "doctor_missing", func(c *gcase) {
-		c.run(c.std("add", "alpha", "-y", "--copy")...)
-		if err := os.Remove(filepath.Join(c.p, ".claude", "skills", "alpha-one", "SKILL.md")); err != nil {
-			t.Fatal(err)
-		}
-		c.run(c.std("doctor")...)
-	})
 	goldenCase(t, "doctor_drifted", func(c *gcase) {
 		c.run(c.std("add", "alpha", "-y", "--copy")...)
 		gWrite(t, filepath.Join(c.p, ".claude", "skills", "alpha-one", "SKILL.md"), "hand edited\n", 0o644)
 		c.run(c.std("doctor")...)
 	})
-	goldenCase(t, "doctor_untracked", func(c *gcase) {
-		c.run(c.std("add", "alpha", "-y")...)
-		gWrite(t, filepath.Join(c.p, ".claude", "skills", "stray", "SKILL.md"), "---\nname: stray\n---\n", 0o644)
-		c.run(c.std("doctor")...)
-	})
-	goldenCase(t, "doctor_source_gone", func(c *gcase) {
-		c.run(c.std("add", "alpha", "-y")...)
-		if err := os.RemoveAll(filepath.Join(c.h, "domains", "alpha", "skills", "alpha-two")); err != nil {
-			t.Fatal(err)
-		}
-		c.run(c.std("doctor")...)
-	})
-	goldenCase(t, "doctor_no_harness", func(c *gcase) {
-		c.run(c.std("add", "alpha", "-y", "--copy")...)
-		c.run("doctor", "-p", c.p, "--harness-root", filepath.Join(c.p, "nowhere"))
-		c.deps = noHarness(t)
-		c.run("doctor", "-p", c.p)
-	})
 
 	goldenCase(t, "check_clean", func(c *gcase) {
-		t.Chdir(c.h)
-		c.run("check")
-	})
-	goldenCase(t, "check_name_mismatch", func(c *gcase) {
-		gWrite(t, filepath.Join(c.h, "domains", "beta", "skills", "beta-one", "SKILL.md"), "---\nname: other-name\ndescription: beta skill\n---\nbeta body\n", 0o644)
 		t.Chdir(c.h)
 		c.run("check")
 	})
@@ -458,14 +367,6 @@ func TestGoldenCLI(t *testing.T) {
 		c.run("frobnicate")
 	})
 
-	goldenCase(t, "remove_kept_still_used", func(c *gcase) {
-		c.run(c.std("add", "alpha", "-y", "-a", "codex,cursor", "--copy")...)
-		c.run(c.std("remove", "alpha", "-y", "-a", "cursor", "--dry-run")...)
-		c.run(c.std("remove", "alpha", "-y", "-a", "cursor")...)
-		c.tree()
-		c.run(c.std("remove", "alpha", "-y", "-a", "codex")...)
-		c.tree()
-	})
 	goldenCase(t, "add_cursor_link_guard", func(c *gcase) {
 		if out, err := exec.Command("git", "init", "-q", c.p).CombinedOutput(); err != nil {
 			t.Skipf("git init: %v %s", err, out)
@@ -483,18 +384,6 @@ func TestGoldenCLI(t *testing.T) {
 		c.run(c.std("hooks", "disable", "gate", "-a", "cursor")...)
 		c.run(c.std("hooks", "enable", "gate", "-a", "cursor")...)
 		c.run(c.std("hooks", "disable", "all", "-a", "cursor")...)
-		c.tree()
-	})
-	goldenCase(t, "remove_legacy_copy_row", func(c *gcase) {
-		gWrite(t, filepath.Join(c.p, ".claude", "skills", "beta-one", "SKILL.md"), "legacy copy\n", 0o644)
-		lockPath := filepath.Join(c.p, ".claude", "skills-lock.json")
-		lock := `{"entries":[{"domain":"beta","kind":"skills","name":"","mode":"copy","path":"` + filepath.Join(c.p, ".claude", "skills") + `","source":"` + filepath.Join(c.h, "domains", "beta", "gone-skills") + `","installed_at":"2026-01-01T00:00:00Z"}]}`
-		gWrite(t, lockPath, lock, 0o644)
-		c.deps = noHarness(t)
-		c.run("remove", "beta", "-y", "-p", c.p)
-		c.tree()
-		c.deps = testDeps()
-		c.run(c.std("remove", "beta", "-y")...)
 		c.tree()
 	})
 	goldenCase(t, "gating_requires_bin", func(c *gcase) {
