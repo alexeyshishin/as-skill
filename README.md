@@ -8,7 +8,7 @@
 
 🇷🇺 [Русская версия](README_RUS.md)
 
-A repository of templates for agents, skills, rules and hooks for AI coding agents — Claude Code, Codex, Cursor, OpenCode — organized by domain. The platform is chosen with the `-a` flag (autodetected by default, otherwise `claude`), see [Platforms](#platforms).
+A repository of templates for agents, skills, rules and hooks for AI coding agents — Claude Code, Codex, Cursor, OpenCode — organized by domain.
 
 ## Table of contents
 
