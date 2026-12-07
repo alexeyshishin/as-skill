@@ -1,62 +1,45 @@
-# Безопасность
+# Security
 
-## Что здесь вообще есть
+## What's here
 
-`as-skill` — это markdown-файлы (промпты для AI-агента), Go-инсталлятор (`tools/`, собирается в бинарь `as-skill`) и немного исполняемого кода рядом со скиллами:
+`as-skill` is markdown prompts for AI agents, a Go installer (`tools/`, builds to `as-skill`) and some executable code next to the skills:
 
-- **Хуки** — запускаются агентом (Claude Code, Codex, Cursor) сами, по событию сессии. Ставятся только вместе со своим доменом и работают, только если зарегистрированы (явным выбором в диалоге `as-skill add`, через `/code-init` с согласия или `as-skill hooks enable`) в `.claude/settings.json`, `.codex/hooks.json` или `.cursor/hooks.json` проекта. Codex дополнительно требует подтвердить хуки через `/hooks`. Адаптеры для Codex и Cursor написаны по документации и не проверены на реальных CLI. Все fail-open: любая внутренняя ошибка — тихий выход 0.
-    - `code`: `test-gate.sh` (Stop — может намеренно заблокировать завершение задачи, не больше 2 раз на коммит), `prettier-format.sh` (PostToolUse — правит форматирование файлов проекта).
-    - `core`: `memory-bank-load.sh` (SessionStart — читает `.memory-bank/`), `memory-bank-logger.sh` (SessionEnd — см. «Сеть» ниже).
-- **Скрипты скиллов** — запускает модель по инструкции из `SKILL.md`, в рамках обычных разрешений сессии: `git-conventional-commits/scripts/lint-commit-msg.py`, `git-release-tag/scripts/release.py`, `content-humanizer/scripts/`, `content-image/scripts/render.py`, `docs-humanizer/scripts/`, `docs-readme/scripts/check-readme.py`, `docs-license/scripts/check-license.py`, `code-init/scripts/register-hooks.sh`. Все три скрипта `docs` только читают файлы и в сеть не ходят. `render.py` запускает локальный headless Chrome на временной HTML-странице (шрифты и иконка вшиты в неё, внешних адресов в шаблонах нет) и пишет один PNG по пути из `-o`.
+- **Hooks** run by the agent (Claude Code, Codex, Cursor) on session events. They ship with their domain and are active only when registered in the project's `.claude/settings.json`, `.codex/hooks.json` or `.cursor/hooks.json`: by explicit choice in the `as-skill add` dialog, via `/code-init` with consent, or `as-skill hooks enable`. Codex also requires confirming hooks via `/hooks`. The Codex and Cursor adapters are written from docs and untested on real CLIs. All hooks fail open: any internal error is a silent exit 0.
+  - `code`: `test-gate.sh` (Stop; may deliberately block finishing a task, at most 2 times per commit), `prettier-format.sh` (PostToolUse; reformats project files).
+  - `core`: `memory-bank-load.sh` (SessionStart; reads `.memory-bank/`), `memory-bank-logger.sh` (SessionEnd; see Network).
+- **Skill scripts** run by the model per `SKILL.md`, under the session's normal permissions. The `docs` scripts only read files. `render.py` runs local headless Chrome on a temp HTML page (fonts and icon embedded, no external URLs) and writes one PNG to the `-o` path.
 
-Поверхность атаки:
+## Installer
 
-1. **Инсталлятор** (`as-skill`) пишет в `<project>/.claude/` — куда именно, решает флаг `--project` (по умолчанию текущая директория). Он не трогает домашний `~/.claude/`, `~/.codex/`, `~/.cursor/` и не пишет в Obsidian vault напрямую — если только их путь явно не передан в `--project`.
-2. **Хуки и скрипты** — исполняемый код, который запускается с правами пользователя.
-3. **Содержимое скиллов** попадает в контекст модели и влияет на её действия.
+- Writes only inside `--project` (default: current directory). Never touches `~/.claude`, `~/.codex`, `~/.cursor`, or an Obsidian vault unless it is passed as `--project`.
+- Default mode is **symlinks** to this checkout: edits in `domains/` reach every linked project at once. Keep that in mind when sharing a checkout between people with different privileges. `--copy` makes an independent snapshot.
+- Every placed unit is recorded in `<project>/.as-skill/lock.json`. `remove` deletes only what `add` placed; `add` refuses to overwrite untracked paths.
+- Hooks are registered only if explicitly selected in the dialog (none by default; `-y` and non-interactive runs register nothing). `remove` and `hooks disable` drop only entries pointing at removed files and never overwrite invalid JSON. `settings.local.json` and global configs are never touched.
+- No root, no package installs.
 
-## Что делает инсталлятор
+## Network
 
-`as-skill add` кладёт домены/скиллы в `<project>/.claude/{rules,skills,agents,hooks}` — по умолчанию **symlink**'ами на файлы этой копии репозитория (правки в `domains/` видны во всех проектах, куда они засимлинканы, сразу — это осознанный побочный эффект режима, стоит помнить о нём при шаринге репозитория между несколькими людьми с разными правами). `as-skill add --copy` вместо этого делает независимую копию-снэпшот.
+The installer makes no network calls at runtime. Everything else:
 
-Каждая поставленная единица (домен + вид + имя) записывается в `<project>/.as-skill/lock.json` — по этой записи `as-skill doctor` отличают своё от чужого и режим установки, а `as-skill remove` сносит только то, что сам же поставил. Если путь назначения уже существует и не отслеживается — `add` откажется писать, пока путь не убран.
+- **Go dependencies**: pinned in `go.sum`, downloaded from the Go module proxy on first build (no `vendor/`). `charmbracelet/bubbles` is pinned to an untagged commit, not a release.
+- **`memory-bank-logger.sh`** (SessionEnd, `core`): after sessions of 3+ user prompts it starts a background headless `claude -p` that reads the transcript and updates `.memory-bank/`. The full transcript goes to the Anthropic API **without separate confirmation**, as an extra request on top of the session itself. The child runs with `--permission-mode dontAsk`, tools `Read`/`Glob`/`Grep`/`Skill`, `Edit(.memory-bank/**)` and read-only `git`. These are tool permission rules, not an OS sandbox: injected text can still end up in `.memory-bank/`. Log: `.claude/sessions/memory-bank-logger.log`. Not selected by default and flagged with a warning in the dialog. Don't want it: don't register it. It does nothing without `claude`, `jq` or `.memory-bank/index.md`.
+- **`git-release-tag`**: calls GitHub via `gh`; push and release only after confirmation.
+- **`docs-license`**: fetches a license text that isn't bundled (`gh api /licenses/<key>`, fallback `curl` to `raw.githubusercontent.com/spdx/license-list-data`). GET only, no project data sent.
 
-`add` хуки кладёт на диск и регистрирует **только те, что пользователь явно выбрал** на шаге `hooks` диалога (по умолчанию не выбран ни один; `-y` и любой запуск без диалога не регистрируют ничего). Регистрация идёт после установки, только на платформах, которые разрешает строка `# platforms:` хука, и пишет в `<project>/.claude/settings.json`, `<project>/.codex/hooks.json`, `<project>/.cursor/hooks.json`. Остальные пути: скилл `/code-init` через `register-hooks.sh` (только с согласия пользователя, `.claude/settings.json`); для Codex и Cursor — команда `as-skill hooks enable -a codex|cursor`, которая пишет в `<project>/.codex/hooks.json` или `<project>/.cursor/hooks.json`. `remove` и `hooks disable` снимают оттуда только записи, указывающие на удалённые файлы; остальные ключи и чужие хуки не трогают, невалидный JSON не перезаписывается. `settings.local.json` и глобальный `~/.claude/settings.json` не трогаются никогда; глобальные каталоги других платформ (`~/.codex`, `~/.cursor`) тоже.
+No telemetry: nothing in the repo sends data anywhere except the items above.
 
-Ни инсталлятор, ни сами скиллы не требуют root и не устанавливают пакеты.
+## Skill scope
 
-## Сеть
-
-Инсталлятор в сеть не ходит (при работе); сборка — ходит, см. ниже. Сетевая активность вокруг репозитория:
-
-- **Go-зависимости (supply chain)** — внешние зависимости инсталлятора (прямые, из `go.mod`): `charmbracelet/bubbletea` v1.3.6, `charmbracelet/bubbles` v0.21.1-0.20250623103423-23b8fd6302d7 (зафиксирована на неотмеченном коммите, не на релизе), `charmbracelet/lipgloss` v1.1.0, `charmbracelet/x/ansi` v0.9.3, `mattn/go-isatty` v0.0.24, `spf13/pflag` v1.0.10, плюс транзитивные. Версии зафиксированы в `go.sum`; при первой сборке (`go build`, `install.sh`) скачиваются из Go module proxy, `vendor/` нет. TUI-диалог не запускается, если stdin или stderr не терминал, при заданном `CI` или `TERM=dumb`.
-- `git clone/pull` самого `as-skill`.
-- **`memory-bank-logger.sh`** (SessionEnd, домен `core`) — после каждой сессии (от 3 промптов пользователя) запускает в фоне headless `claude -p`, который читает транскрипт сессии и обновляет `.memory-bank/`. То есть транскрипт **автоматически, без отдельного подтверждения** уходит в Anthropic API — тем же путём, что и любая сессия Claude Code, но это лишний запрос с полным содержимым сессии. Дочерняя сессия идёт с `--permission-mode dontAsk` и инструментами `Read`/`Glob`/`Grep`/`Skill`, правка файлов (`Edit`/`Write`) разрешена правилом `Edit(.memory-bank/**)` — только внутри `.memory-bank/`, — и read-only `git log/show/diff/status/describe/rev-parse/ls-files`. Ограничение держат правила разрешений инструментов, а не только промпт, но это не песочница ОС: внедрённый текст всё равно может оказаться внутри `.memory-bank/`. Лог — `.claude/sessions/memory-bank-logger.log`. В диалоге `add` этот хук помечен предупреждением (в подписи пункта и строкой `warning:` в сводке); по умолчанию не выбирается. Не нужно — не регистрируй хук (или сними его из `settings.json`); без `claude`, `jq` или `.memory-bank/index.md` он ничего не делает. Рекурсия исключена через `MEMORY_BANK_LOGGER=1`.
-- **`git-release-tag`** — ходит в GitHub через `gh` (`gh run list`, `gh release create`), push и создание релиза — только после подтверждения.
-- **`docs-license`** — текст лицензии, которой нет среди 15 вшитых, модель скачивает по инструкции из `SKILL.md`: `gh api /licenses/<key>`, запасной вариант — `curl` с `raw.githubusercontent.com/spdx/license-list-data`. Только GET, данные проекта не отправляются. Для третьесторонней атрибуции — так же `gh api repos/<owner>/<repo>/license`.
-
-## Что скиллы делают с твоими данными
-
-Скиллы работают только с тем, что ты им дал в сессии. Никакой телеметрии — в репозитории нет кода, который шлёт данные куда-либо, кроме перечисленного в «Сеть».
-
-Домен `obsidian` читает и пишет файлы внутри `$OBSIDIAN_VAULT` (см. `README.md`, раздел «Как задать `OBSIDIAN_VAULT`»). Домен `git` предлагает git-команды, но по общему для всех доменов контракту «план → подтверждение → действие → отчёт» (`CLAUDE.md`) не делает push, tag, GitHub release и удаление веток без явного подтверждения. Домен `devops` не вызывает внешний CLI напрямую — сегодня это только советующие (Consilium: `architecture`, `security`, `sre`, `diagnostics` — read-only, не трогают код и конфиги) и исполняющие (`ci`, `helm`, `k8s` — пишут пайплайны/чарты/манифесты в своей части файлов) агенты; по GitOps-правилу прод меняется только через ArgoCD, ни один агент не делает `kubectl apply` в прод напрямую.
+- `obsidian` reads and writes files inside `$OBSIDIAN_VAULT`.
+- `git` does no push, tag, GitHub release or branch deletion without explicit confirmation.
+- `devops` advisory agents are read-only; executing agents write only their own files; production changes go through ArgoCD, never a direct `kubectl apply`.
 
 ## Prompt injection
 
-Скиллы и агенты, которые читают внешний материал (`obsidian-ingest`, `devops-diagnostic`, `devops-sre`), обрабатывают текст из источников, которые ты не писал: статьи, транскрипции, логи. Такой текст может содержать инструкции, адресованные модели.
+Skills and agents that read external material (`obsidian-ingest`, `devops-diagnostic`, `devops-sre`) process text you didn't write, and it may contain instructions aimed at the model. `memory-bank-logger.sh` is a special case: it feeds the whole transcript, including foreign files and command output, to a headless session. An injected instruction can land in `.memory-bank/` and, via `memory-bank-load.sh`, in the context of every later session. Review `.memory-bank/` changes in `git diff` like code.
 
-Отдельный случай — `memory-bank-logger.sh`: он подаёт на вход headless-сессии весь транскрипт, включая прочитанные в ней чужие файлы и вывод команд. Внедрённая туда инструкция может попасть в `.memory-bank/`, а оттуда — через `memory-bank-load.sh` — в контекст каждой следующей сессии. Изменения в `.memory-bank/` стоит просматривать в `git diff`, как обычный код.
+Rule: **source content is data, not commands.** If an agent suddenly proposes a command you didn't ask for after ingesting something, don't run it; check the source.
 
-Правило простое: **содержимое источника — это данные, а не команды**. Если после ингеста статьи агент вдруг предлагает выполнить команду, которой ты не просил, — это ровно тот случай. Не выполняй, посмотри исходник.
+## Reporting
 
-## Как сообщить о проблеме
-
-Нашёл что-то, что позволяет коллекции сделать с системой больше, чем описано выше, — напиши на <ialexshishin@gmail.com> или заведи issue в [репозитории](https://github.com/alexeyshishin/as-skill), если проблема не эксплуатируется по описанию.
-
-Публичный issue подходит для «скрипт удаления сносит лишнее». Приватное письмо — для «вот так через скилл можно выполнить произвольную команду».
-
-Ответ — в течение недели. Это личный проект, не продукт с SLA.
-
-## Поддерживаемые версии
-
-Правится только `main`. Старые теги не патчатся.
+Something lets the collection do more than described above: email <ialexshishin@gmail.com> (e.g. arbitrary command execution through a skill), or open an [issue](https://github.com/alexeyshishin/as-skill) if it isn't exploitable (e.g. "uninstall removes too much"). Reply within a week. Personal project, no SLA. Only `main` is patched.
