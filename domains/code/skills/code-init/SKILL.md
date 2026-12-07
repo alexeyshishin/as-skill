@@ -58,7 +58,8 @@ Gather only what you can observe — never invent commands:
   | `devops` | `.github/workflows/`, `.gitlab-ci.yml`, `Dockerfile*`, `docker-compose*.yml`, `helm/`, `charts/`, `k8s/`, `terraform/` |
 
   Layers with no installed agent (e.g. `ios/`, `android/`, `pubspec.yaml` — there is no
-  `mobile` agent) are recorded as "no executor", not assigned to the nearest agent.
+  `mobile` agent) are recorded as "no executor" (`general-purpose` takes them), not assigned
+  to the nearest agent.
 - **Memory Bank**: whether `.memory-bank/index.md` and a `memory-bank` skill directory
   (under any skills dir above) exist.
 - **Hooks** (Claude-only; only when the code harness is present and a claude install
@@ -143,8 +144,7 @@ names verbatim. Order sections as below.
 ## Исполнители для /code-build
 
 `/code-build` сам код не пишет: берёт `affected_files` из плана, сопоставляет их с
-таблицей и зовёт по одному агенту на зону. Таблица — в `AGENTS.md`. Файл, которого в таблице нет, — не гадать, а
-спросить пользователя, кто им владеет.
+таблицей и зовёт по одному агенту на зону. Таблица — в `AGENTS.md`.
 
 | Агент | Зона | Файлы проекта |
 |-------|------|---------------|
@@ -152,8 +152,10 @@ names verbatim. Order sections as below.
 | `frontend` | компоненты, шаблоны, стили, клиентское состояние и роутинг | <найденные пути> |
 | `devops` | CI/CD, Dockerfile, манифесты, деплой-конфиг | <найденные пути> |
 
-<только реально найденные строки; слой без агента — отдельной строкой: «нет исполнителя: <пути> — спросить пользователя»>
+<только реально найденные строки; слой без агента — отдельной строкой: «нет исполнителя: <пути> — `general-purpose`»>
 
+- Задача или файл не попадает под зону ни одного исполнителя из таблицы — делает
+  `general-purpose`.
 - Зон несколько — агенты стартуют параллельно, каждый правит только свою зону.
 - Один слой меняет контракт другого (форма ответа API, env-переменная, порт) — сначала
   автор контракта (обычно `backend`), его `contract_notes` уходят зависимому агенту в
@@ -243,7 +245,7 @@ names verbatim. Order sections as below.
   the Step 2 executor detection, one row per agent whose file is present under `.codex/agents`, `.cursor/agents`,
   `.opencode/agents` or (Claude) `.claude/agents` <!-- claude-path-ok -->
   and that owns at least one real path. Agent not
-  installed on any platform or no matching files → no row. Keep the three bullets under
+  installed on any platform or no matching files → no row. Keep the four bullets under
   the table as written.
 - **Поиск по коду** goes in verbatim, only when the Step 2 dry-run printed all `present` or
   the user agreed to the Step 4 setup; otherwise drop it.

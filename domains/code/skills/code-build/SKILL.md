@@ -19,8 +19,8 @@ run the code-build skill with `<slug>`
 3. **Route by scope**: read the plan's `affected_files`. Match each against the Executing
    table — the `## Исполнители для /code-build` section of the project's `AGENTS.md`
    (written by code-init), else of `CLAUDE.md` (frontend / backend /
-   devops / mobile). Group files by agent. No match for a file → ask the user which agent
-   owns it.
+   devops / mobile). Group files by agent. No match for a file → `general-purpose` does it
+   (no scope file to read: its prompt is just the plan path and its files).
 4. **Spawn the matched exec agents** — one subagent each, in parallel when a feature
    spans several layers — follow `references/delegation.md` for the host you run on.
    Prompt each:
