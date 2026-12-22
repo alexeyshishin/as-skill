@@ -88,8 +88,9 @@ Usage:
   as-skill list [domains|skills|platforms]
                                          show what's installable; entries installed in -p are
                                          marked; `+"`platforms`"+` prints the platform x kind matrix
-  as-skill doctor [-p <path>]            entry table plus source-gone/hash-drift/untracked/stale
-                                         checks; exits non-zero on any finding (CI gate)
+  as-skill doctor [-p <path>] [--tui]    entry table plus source-gone/hash-drift/untracked/stale
+                                         checks; exits non-zero on any finding (CI gate);
+                                         --tui: interactive table (d diff, r refresh, f dedupe)
 
 Flags (add/remove):
   -a, --agent P    claude|codex|cursor|opencode|all, repeatable or comma-separated

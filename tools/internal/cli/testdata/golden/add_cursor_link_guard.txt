@@ -82,6 +82,7 @@ done -> <P>/.cursor
         "cursor"
       ],
       "src_sha256": "<SHA256>",
+      "render_mode": "copy",
       "installed_at": "<TIME>"
     },
     {
@@ -122,6 +123,7 @@ done -> <P>/.cursor
         "cursor"
       ],
       "src_sha256": "<SHA256>",
+      "render_mode": "copy",
       "installed_at": "<TIME>"
     },
     {
@@ -136,6 +138,7 @@ done -> <P>/.cursor
         "cursor"
       ],
       "src_sha256": "<SHA256>",
+      "render_mode": "copy",
       "installed_at": "<TIME>"
     },
     {

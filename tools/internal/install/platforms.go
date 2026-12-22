@@ -564,7 +564,7 @@ func (in *Installer) writeRendered(
 	in.Lock.Record(lockfile.Entry{
 		Domain: domain, Kind: kind, Name: name, Mode: lockfile.ModeRender,
 		Path: dst, Source: src, SHA256: fsys.HashBytes(out), SrcSHA256: fsys.HashBytes(srcData),
-		Platforms: pl, InstalledAt: time.Now(),
+		Platforms: pl, RenderMode: in.Mode, InstalledAt: time.Now(),
 	})
 
 	return nil

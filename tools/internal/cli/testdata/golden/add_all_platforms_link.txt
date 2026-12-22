@@ -147,6 +147,7 @@ AGENTS.md
         "cursor"
       ],
       "src_sha256": "<SHA256>",
+      "render_mode": "link",
       "installed_at": "<TIME>"
     },
     {
@@ -245,6 +246,7 @@ AGENTS.md
         "codex"
       ],
       "src_sha256": "<SHA256>",
+      "render_mode": "link",
       "installed_at": "<TIME>"
     },
     {
@@ -273,6 +275,7 @@ AGENTS.md
         "codex"
       ],
       "src_sha256": "<SHA256>",
+      "render_mode": "link",
       "installed_at": "<TIME>"
     },
     {
@@ -287,6 +290,7 @@ AGENTS.md
         "cursor"
       ],
       "src_sha256": "<SHA256>",
+      "render_mode": "link",
       "installed_at": "<TIME>"
     },
     {
@@ -301,6 +305,7 @@ AGENTS.md
         "cursor"
       ],
       "src_sha256": "<SHA256>",
+      "render_mode": "link",
       "installed_at": "<TIME>"
     },
     {
@@ -315,6 +320,7 @@ AGENTS.md
         "opencode"
       ],
       "src_sha256": "<SHA256>",
+      "render_mode": "link",
       "installed_at": "<TIME>"
     },
     {
@@ -329,6 +335,7 @@ AGENTS.md
         "opencode"
       ],
       "src_sha256": "<SHA256>",
+      "render_mode": "link",
       "installed_at": "<TIME>"
     },
     {
@@ -434,6 +441,7 @@ AGENTS.md
         "codex"
       ],
       "src_sha256": "<SHA256>",
+      "render_mode": "link",
       "installed_at": "<TIME>"
     },
     {
@@ -448,6 +456,7 @@ AGENTS.md
         "cursor"
       ],
       "src_sha256": "<SHA256>",
+      "render_mode": "link",
       "installed_at": "<TIME>"
     },
     {
@@ -462,6 +471,7 @@ AGENTS.md
         "opencode"
       ],
       "src_sha256": "<SHA256>",
+      "render_mode": "link",
       "installed_at": "<TIME>"
     }
   ]

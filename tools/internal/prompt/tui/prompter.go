@@ -23,6 +23,8 @@ const (
 	kindMulti
 	kindSelect
 	kindConfirm
+	kindBoard
+	kindPage
 )
 
 type crumb struct{ id, label, value string }
@@ -32,6 +34,7 @@ type result struct {
 	text   string
 	yes    bool
 	on     bool
+	row    int
 	back   bool
 	abort  bool
 }
@@ -60,6 +63,8 @@ type screen struct {
 	focus    bool
 	pick     int
 	reader   *reader
+	board    *prompt.Board
+	page     *page
 }
 
 type showMsg struct {
@@ -302,6 +307,20 @@ func (p *tuiPrompter) ConfirmToggle(id, title, desc string, t prompt.Toggle) (pr
 	r, err := p.ask(s)
 
 	return prompt.Answer{Yes: r.yes, On: r.on}, err
+}
+
+func (p *tuiPrompter) Board(id string, b prompt.Board) (prompt.BoardChoice, error) {
+	s := &screen{kind: kindBoard, id: id, board: &b, cursor: max(min(b.Cursor, len(b.Rows)-1), 0)}
+
+	r, err := p.ask(s)
+
+	return prompt.BoardChoice{Key: r.text, Row: r.row}, err
+}
+
+func (p *tuiPrompter) Page(id string, pg prompt.Page) (bool, error) {
+	r, err := p.ask(&screen{kind: kindPage, id: id, page: &page{Page: pg}})
+
+	return r.yes, err
 }
 
 func labelsOf(opts []prompt.Option, values []string) string {

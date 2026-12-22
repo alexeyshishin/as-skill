@@ -8,6 +8,7 @@ require (
 )
 
 require (
+	github.com/aymanbagabas/go-udiff v0.3.1
 	github.com/charmbracelet/glamour v1.0.1
 	github.com/spf13/pflag v1.0.10
 )

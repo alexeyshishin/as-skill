@@ -70,6 +70,18 @@ func (a *app) fit() {
 		return
 	}
 
+	switch s.kind {
+	case kindBoard:
+		a.scrollBoard()
+
+		return
+	case kindPage:
+		a.scrollPage(0)
+
+		return
+	case kindInput, kindMulti, kindSelect, kindConfirm:
+	}
+
 	if s.reader != nil {
 		a.layoutReader()
 	}

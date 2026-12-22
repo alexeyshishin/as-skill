@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"strings"
@@ -8,6 +9,7 @@ import (
 	"github.com/alexeyshishin/as-skill/tools/internal/doctor"
 	"github.com/alexeyshishin/as-skill/tools/internal/lint"
 	"github.com/alexeyshishin/as-skill/tools/internal/lockfile"
+	"github.com/alexeyshishin/as-skill/tools/internal/prompt"
 )
 
 type doctorSetup struct {
@@ -16,14 +18,27 @@ type doctorSetup struct {
 	projectRoot string
 	lock        *lockfile.Lockfile
 	entries     []lockfile.Entry
+	filter      []string
+}
+
+func (s doctorSetup) input() doctor.Input {
+	return doctor.Input{
+		ProjectRoot: s.projectRoot,
+		HarnessRoot: s.harnessRoot,
+		HarnessOK:   s.herr == nil,
+		Lock:        s.lock,
+		Entries:     s.entries,
+	}
 }
 
 func runDoctor(args []string, d Deps) error {
-	ios := d.IO
-
 	opts, err := parseDoctorArgs(args)
 	if err != nil {
 		return err
+	}
+
+	if opts.tui && !d.interactive() {
+		return errors.New("doctor: --tui needs an interactive terminal")
 	}
 
 	setup, err := setupDoctor(opts, d)
@@ -31,14 +46,42 @@ func runDoctor(args []string, d Deps) error {
 		return err
 	}
 
-	res, rerr := doctor.Run(doctor.Input{
-		ProjectRoot: setup.projectRoot,
-		HarnessRoot: setup.harnessRoot,
-		HarnessOK:   setup.herr == nil,
-		Lock:        setup.lock,
-		Entries:     setup.entries,
-	})
-	printDoctorFindings(ios.Stdout(), res.Findings)
+	if opts.tui {
+		if setup, err = browseDoctor(opts, setup, d); err != nil {
+			return err
+		}
+	}
+
+	return reportDoctor(d.IO.Stdout(), opts, setup)
+}
+
+func browseDoctor(opts doctorOpts, setup doctorSetup, d Deps) (doctorSetup, error) {
+	pr := d.newPrompter()
+	err := doctorDialog(pr, setup)
+
+	prompt.Close(pr)
+
+	if err != nil {
+		return setup, err
+	}
+
+	return setupDoctor(opts, d)
+}
+
+func reportDoctor(out io.Writer, opts doctorOpts, setup doctorSetup) error {
+	w := out
+	if opts.tui {
+		w = io.Discard
+	}
+
+	doctor.PrintEntryTable(w, setup.entries, doctor.EntryHealth)
+
+	if setup.herr != nil {
+		printHarnessNote(w, opts.harnessRoot, setup.herr)
+	}
+
+	res, rerr := doctor.Run(setup.input())
+	printDoctorFindings(w, res.Findings)
 
 	if rerr != nil {
 		return rerr
@@ -48,13 +91,13 @@ func runDoctor(args []string, d Deps) error {
 
 	if setup.herr == nil {
 		lres := lint.Harness(setup.harnessRoot)
-		printLintFindings(ios.Stdout(), lres.Findings)
+		printLintFindings(w, lres.Findings)
 
 		checked += lres.Checked
 		failed += lres.Failed
 	}
 
-	return doctorSummary(ios.Stdout(), checked, failed)
+	return doctorSummary(out, checked, failed)
 }
 
 func doctorSummary(w io.Writer, checked, failed int) error {
@@ -99,17 +142,12 @@ func setupDoctor(opts doctorOpts, d Deps) (doctorSetup, error) {
 		return s, err
 	}
 
-	filter, err := platformFilter(opts.platforms)
+	s.filter, err = platformFilter(opts.platforms)
 	if err != nil {
 		return s, err
 	}
 
-	s.entries = doctor.FilterEntries(doctor.SortedEntries(s.lock), filter)
-	doctor.PrintEntryTable(d.IO.Stdout(), s.entries, doctor.EntryHealth)
-
-	if s.herr != nil {
-		printHarnessNote(d.IO.Stdout(), opts.harnessRoot, s.herr)
-	}
+	s.entries = doctor.FilterEntries(doctor.SortedEntries(s.lock), s.filter)
 
 	return s, nil
 }

@@ -35,7 +35,7 @@ Without `source` (`./install.sh`) the binary is built but the parent shell's PAT
 | `as-skill add <name...> [-a P] [-p PATH] [--copy] [-y] [--dry-run]` | Installs domains and/or skills. A name is a domain or a skill (a domain wins on a clash); `all` — all domains, those gated by `requires_env` are skipped with a warning. With no arguments in a terminal — a dialog; without a terminal, names and `-y` (or `--dry-run`) are required. Symlink by default, `--copy` — a snapshot |
 | `as-skill remove [<name...>] [-a P] [-p PATH] [-y] [--dry-run]` | Removes what `add` installed, using lockfile records (a copy of the repository is not needed). Does not touch foreign or untracked content. Directories the removal leaves empty are deleted, up to and including the platform root (`.claude/`, `.agents/`, `.codex/`, ...); a directory with anything else in it stays. Removes the hook registrations of the removed domain from `.claude/settings.json`; `settings.local.json` is not touched. A skill from a copy-domain is removed together with the domain. Without a copy of the repository, hook registrations and `AGENTS.md` blocks remain (with a warning). Old copy records without `items` cannot be removed — reinstall (`add --copy`) or delete the files manually. Paths outside platform directories are rejected |
 | `as-skill list [domains\|skills\|platforms]` | What can be installed; what is installed in the `-p` project is marked `installed`; `platforms` — the platform matrix |
-| `as-skill doctor [-p PATH] [-a P]` | A table of lockfile records (mode, platforms, path, health OK/MISSING/BROKEN) and checks: SOURCE-GONE, DRIFTED, UNTRACKED, STALE. Warnings that do not affect the exit code: DUPLICATE-SKILL, UNVERIFIED, HOOKS-TRUST. A non-zero exit on any finding — suitable for CI. Without a copy of the repository, lint and SOURCE-GONE are skipped |
+| `as-skill doctor [-p PATH] [-a P] [--tui]` | A table of lockfile records (mode, platforms, path, health OK/MISSING/BROKEN) and checks: SOURCE-GONE, DRIFTED, UNTRACKED, STALE. Warnings that do not affect the exit code: DUPLICATE-SKILL, UNVERIFIED, HOOKS-TRUST. A non-zero exit on any finding — suitable for CI. Without a copy of the repository, lint and SOURCE-GONE are skipped. `--tui` opens the interactive table, see below |
 
 Examples:
 
@@ -45,8 +45,21 @@ as-skill add code core -p <path> --copy -y           # code into another project
 as-skill add git core -p <path> -a codex,cursor -y   # other platforms
 as-skill list                                        # what can be installed
 as-skill doctor -p <path>                            # what is installed and in what state
+as-skill doctor --tui -p <path>                      # the same, interactive
 as-skill remove code -p <path> -y                    # remove
 ```
+
+### `doctor --tui`
+
+Needs a terminal (stdin and stderr, no `CI`, `TERM` other than `dumb`). One row per lockfile record, plus UNTRACKED and DUPLICATE-SKILL rows. A record shows its worst status: MISSING > BROKEN > SOURCE-GONE > DRIFTED > STALE > CANNOT-VERIFY > OK. UNVERIFIED, HOOKS-TRUST and lint findings are listed under the table. On quit the plain report prints, with the same exit code as `doctor`.
+
+| Key | What it does |
+|-----|--------------|
+| `d` | Unified diff, project against harness, for a copy or render row: `-` is what the project has, `+` is what a refresh would write. Binary files and files over 256 KiB are only summarised, symlinks are not followed |
+| `r` | Refreshes a STALE or DRIFTED row: re-renders it or copies it again. Lists every file that will change or be deleted and asks first (default No). The new copy is staged next to the old one and swapped in. A copy row refreshes only its recorded items |
+| `f` | On a DUPLICATE-SKILL row, deletes the as-skill copy in a directory no installed platform needs, after the same confirmation. Foreign skills are never deleted |
+
+A key that does not apply shows the reason and writes nothing. Link rows are not diffed or refreshed, MISSING rows are not restored.
 
 Modes: **symlink** (default) — edits in `domains/` are visible in the project immediately; this is how this repository's own root `.claude/` lives (see [`CONTRIBUTING.md`](../CONTRIBUTING.md)); **`--copy`** — a static snapshot that does not depend on the checkout.
 
@@ -109,7 +122,7 @@ Hidden from help: `--harness-root`. `hooks enable|disable` reject `-p` equal to 
 
 ## Packages
 
-`internal/`: `cli` (dispatcher, flag parsing on `spf13/pflag`; imports `doctor`, `harness`, `install`, `lint`, `fsys`, `iostreams`, `lockfile`, `platform`, `prompt`, `prompt/tui` directly); `doctor`, `lint`, `install` build on `harness`; `install` also on `render` and `hookcfg`; `render` imports `lockfile` and `platform`, `hookcfg` — only `platform`; `harness` — `frontmatter`, `fsys`, `lockfile`; the leaves are `platform`, `lockfile`, `fsys`, `frontmatter`, `iostreams`; plus `hooktest` (hook tests).
+`internal/`: `cli` (dispatcher, flag parsing on `spf13/pflag`; imports `doctor`, `harness`, `install`, `lint`, `fsys`, `iostreams`, `lockfile`, `platform`, `prompt`, `prompt/tui` directly); `doctor`, `lint`, `install` build on `harness`; `install` also on `render` and `hookcfg`; `render` imports `lockfile` and `platform`, `hookcfg` — only `platform`; `harness` — `frontmatter`, `fsys`, `lockfile`; the leaves are `platform`, `lockfile`, `fsys`, `frontmatter`, `iostreams`; plus `hooktest` (hook tests). `cli` renders `doctor --tui` diffs with the external `go-udiff`.
 
 ## Flags
 

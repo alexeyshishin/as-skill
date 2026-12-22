@@ -36,7 +36,7 @@ go build -o as-skill ./tools
 | `as-skill add <имя...> [-a P] [-p PATH] [--copy] [-y] [--dry-run]` | Ставит домены и/или скиллы. Имя — домен или скилл (при совпадении побеждает домен); `all` — все домены, закрытые `requires_env` пропускаются с предупреждением. Без аргументов в терминале — диалог; без терминала нужны имена и `-y` (или `--dry-run`). По умолчанию symlink, `--copy` — снэпшот |
 | `as-skill remove [<имя...>] [-a P] [-p PATH] [-y] [--dry-run]` | Снимает то, что поставил `add`, по записям lockfile (копия репозитория не нужна). Чужое и неотслеживаемое не трогает. Каталоги, опустевшие после снятия, удаляются вплоть до корня платформы (`.claude/`, `.agents/`, `.codex/`, ...); каталог, где есть что-то ещё, остаётся. Регистрации хуков снятого домена убирает из `.claude/settings.json`; `settings.local.json` не трогается. Скилл из copy-домена снимается вместе с доменом. Без копии репозитория регистрации хуков и блоки `AGENTS.md` остаются (с предупреждением). Старые copy-записи без `items` снять нельзя — переустановите (`add --copy`) или удалите файлы вручную. Пути вне каталогов платформ отклоняются |
 | `as-skill list [domains\|skills\|platforms]` | Что можно поставить; установленное в проекте `-p` помечено `installed`; `platforms` — матрица платформ |
-| `as-skill doctor [-p PATH] [-a P]` | Таблица записей lockfile (режим, платформы, путь, здоровье OK/MISSING/BROKEN) и проверки: SOURCE-GONE, DRIFTED, UNTRACKED, STALE. Предупреждения без влияния на exit: DUPLICATE-SKILL, UNVERIFIED, HOOKS-TRUST. Ненулевой exit при любой находке — годится для CI. Без копии репозитория lint и SOURCE-GONE пропускаются |
+| `as-skill doctor [-p PATH] [-a P] [--tui]` | Таблица записей lockfile (режим, платформы, путь, здоровье OK/MISSING/BROKEN) и проверки: SOURCE-GONE, DRIFTED, UNTRACKED, STALE. Предупреждения без влияния на exit: DUPLICATE-SKILL, UNVERIFIED, HOOKS-TRUST. Ненулевой exit при любой находке — годится для CI. Без копии репозитория lint и SOURCE-GONE пропускаются. `--tui` открывает интерактивную таблицу, см. ниже |
 
 Примеры:
 
@@ -46,8 +46,21 @@ as-skill add code core -p <path> --copy -y           # code в чужой про
 as-skill add git core -p <path> -a codex,cursor -y   # другие платформы
 as-skill list                                        # что можно поставить
 as-skill doctor -p <path>                            # что стоит и в каком состоянии
+as-skill doctor --tui -p <path>                      # то же, интерактивно
 as-skill remove code -p <path> -y                    # снять
 ```
+
+### `doctor --tui`
+
+Нужен терминал (stdin и stderr, без `CI`, `TERM` не `dumb`). Строка на каждую запись lockfile плюс строки UNTRACKED и DUPLICATE-SKILL. Запись показывает худший статус: MISSING > BROKEN > SOURCE-GONE > DRIFTED > STALE > CANNOT-VERIFY > OK. Находки UNVERIFIED, HOOKS-TRUST и lint перечислены под таблицей. При выходе печатается обычный отчёт с тем же кодом выхода, что у `doctor`.
+
+| Клавиша | Что делает |
+|---------|------------|
+| `d` | Unified diff проекта против harness для copy- или render-строки: `-` — то, что лежит в проекте, `+` — то, что запишет обновление. Бинарные файлы и файлы больше 256 KiB только описываются, по симлинкам переход не выполняется |
+| `r` | Обновляет STALE- или DRIFTED-строку: перерендеривает или копирует заново. Показывает все файлы, которые изменятся или удалятся, и сначала спрашивает (по умолчанию No). Новая копия собирается рядом со старой и подменяет её. Copy-строка обновляет только записанные в ней items |
+| `f` | На строке DUPLICATE-SKILL после такого же подтверждения удаляет копию as-skill из каталога, который не нужен ни одной установленной платформе. Чужие скиллы не удаляются |
+
+Неприменимая клавиша показывает причину и ничего не пишет. Link-строки не сравниваются и не обновляются, MISSING-строки не восстанавливаются.
 
 Режимы: **symlink** (по умолчанию) — правки в `domains/` видны в проекте сразу, так живёт корневой `.claude/` этого репозитория (см. [`CONTRIBUTING.md`](../CONTRIBUTING.md)); **`--copy`** — статический снэпшот, не зависит от чекаута.
 
@@ -110,7 +123,7 @@ hooks:                        # `[]` — не регистрировать ни�
 
 ## Пакеты
 
-`internal/`: `cli` (диспетчер, разбор флагов на `spf13/pflag`; напрямую импортирует `doctor`, `harness`, `install`, `lint`, `fsys`, `iostreams`, `lockfile`, `platform`, `prompt`, `prompt/tui`); `doctor`, `lint`, `install` опираются на `harness`; `install` ещё на `render` и `hookcfg`; `render` импортирует `lockfile` и `platform`, `hookcfg` — только `platform`; `harness` — `frontmatter`, `fsys`, `lockfile`; листья `platform`, `lockfile`, `fsys`, `frontmatter`, `iostreams`; плюс `hooktest` (тесты хуков).
+`internal/`: `cli` (диспетчер, разбор флагов на `spf13/pflag`; напрямую импортирует `doctor`, `harness`, `install`, `lint`, `fsys`, `iostreams`, `lockfile`, `platform`, `prompt`, `prompt/tui`); `doctor`, `lint`, `install` опираются на `harness`; `install` ещё на `render` и `hookcfg`; `render` импортирует `lockfile` и `platform`, `hookcfg` — только `platform`; `harness` — `frontmatter`, `fsys`, `lockfile`; листья `platform`, `lockfile`, `fsys`, `frontmatter`, `iostreams`; плюс `hooktest` (тесты хуков). Diff в `doctor --tui` `cli` строит внешней библиотекой `go-udiff`.
 
 ## Флаги
 

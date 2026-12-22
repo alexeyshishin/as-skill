@@ -187,19 +187,9 @@ func platformDirs(plats []platform.ID) []string {
 func Duplicates(projectRoot string, lock *lockfile.Lockfile) []string {
 	var out []string
 
-	reported := map[string]bool{}
-
-	for _, id := range LockPlatforms(lock) {
-		p, _ := platform.Get(id)
-		where := skillWhere(projectRoot, p.SkillDirsRead)
-
-		for _, n := range multiLocated(where) {
-			msg := fmt.Sprintf("skill %q is in %s — %s sees it twice", n, strings.Join(where[n], " and "), id)
-			if !reported[msg] {
-				reported[msg] = true
-				out = append(out, msg)
-			}
-		}
+	for _, d := range FindDuplicates(projectRoot, lock) {
+		out = append(out, fmt.Sprintf("skill %q is in %s — %s sees it twice",
+			d.Skill, strings.Join(d.Dirs, " and "), d.Platform))
 	}
 
 	return out

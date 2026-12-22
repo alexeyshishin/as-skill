@@ -274,6 +274,10 @@ func (a *app) hints() [][2]string {
 	}
 
 	switch s.kind {
+	case kindBoard:
+		return a.boardHints()
+	case kindPage:
+		return a.pageHints()
 	case kindInput:
 		h := [][2]string{{"enter", "continue"}}
 		if s.complete {
@@ -284,16 +288,20 @@ func (a *app) hints() [][2]string {
 	case kindMulti:
 		return a.multiHints(move, back)
 	case kindConfirm:
-		h := [][2]string{{"y", "yes"}, {"n", "no"}}
-		if s.toggle != nil {
-			h = append(h, [2]string{"space", ".gitignore"})
-		}
-
-		return append(h, [2]string{"enter", "confirm"}, back, [2]string{"q", "quit"})
+		return s.confirmHints(back)
 	case kindSelect:
 	}
 
 	return [][2]string{move, {"enter", "select"}, back, {"q", "quit"}}
+}
+
+func (s *screen) confirmHints(back [2]string) [][2]string {
+	h := [][2]string{{"y", "yes"}, {"n", "no"}}
+	if s.toggle != nil {
+		h = append(h, [2]string{"space", ".gitignore"})
+	}
+
+	return append(h, [2]string{"enter", "confirm"}, back, [2]string{"q", "quit"})
 }
 
 func (a *app) footer() string {
@@ -358,12 +366,7 @@ func (a *app) render() string {
 	w := a.width()
 	s := a.cur
 
-	var lines []string
-	if s != nil && s.reader != nil && !a.splitFits() {
-		lines = a.readerLines()
-	} else {
-		lines = a.screenLines()
-	}
+	lines := a.frame()
 
 	for i, l := range lines {
 		lines[i] = ansi.Truncate(l, w, "")
@@ -385,6 +388,23 @@ func (a *app) render() string {
 	}
 
 	return strings.Join(append(fitted, foot), "\n")
+}
+
+func (a *app) frame() []string {
+	s := a.cur
+
+	switch {
+	case s == nil:
+		return a.screenLines()
+	case s.kind == kindBoard:
+		return a.boardLines()
+	case s.kind == kindPage:
+		return a.pageLines()
+	case s.reader != nil && !a.splitFits():
+		return a.readerLines()
+	}
+
+	return a.screenLines()
 }
 
 func (a *app) header(crumbs []string) []string {

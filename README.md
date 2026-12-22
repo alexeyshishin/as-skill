@@ -101,12 +101,11 @@ A dialog opens: project → preset or domains → platforms → mode → confirm
 | opencode | `.agents/skills` (link) | `.opencode/agents` (render) | `.agents/rules` + a block in `AGENTS.md` | not verified — based on vendor documentation as of 2026-10-27, the real CLI was not run      |
 
 
-- **link vs render.** Skills and rules for claude are symlinks (or copies with `--copy`). Agents on non-claude platforms are generated in the native format: edits to the body are picked up immediately, edits to the frontmatter require a reinstall (`as-skill doctor` will show STALE).
-- **Duplicate skills.** claude+codex together: skills are visible from two directories. Cursor and opencode read both `.claude/skills` and `.agents/skills`, so they see skills twice; `doctor` warns with DUPLICATE-SKILL.
+- **link vs render.** Skills and rules for claude are symlinks (or copies with `--copy`). Agents on non-claude platforms are generated in the native format. In a link install the generated file points at the source prompt, so body edits are picked up immediately and frontmatter edits are not; with `--copy` no edit is. `as-skill doctor` shows STALE after any change to the source file; re-render with `r` in `as-skill doctor --tui`, or reinstall.
+- **Duplicate skills.** claude+codex together: skills are visible from two directories. Cursor and opencode read both `.claude/skills` and `.agents/skills`, so they see skills twice; `doctor` warns with DUPLICATE-SKILL. In `doctor --tui`, `f` removes a copy only from a directory that no installed platform needs; when every directory is needed (claude+codex+cursor), nothing is removed and it names the platforms that need each one.
 - **Invocation:** `/code-plan` — Claude and Cursor, `$code-plan` — Codex. In OpenCode the agent picks up a skill by its description; `/` invocation is not described in its documentation.
 - **Guard for link installs.** Symlink entries point to this copy of the repository: add `/.agents /.codex /.cursor /.opencode` (one per line) to the target project's `.gitignore`, or install with `--copy`.
 - **Lockfile.** `as-skill` records what it installed in `<project>/.as-skill/lock.json` (any platform; an old `.claude/skills-lock.json` moves there on the next `add`/`remove`). It holds absolute paths — add `/.as-skill` to `.gitignore`. `remove` deletes the lockfile with its last entry, along with any directories it leaves empty.
-- **Known issue:** `doctor` shows DRIFTED after a `--copy` install of two or more domains.
 
 ## Contributing and security
 

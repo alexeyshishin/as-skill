@@ -35,7 +35,7 @@ func newTheme(r *lipgloss.Renderer) theme {
 
 func (t *theme) dimmed() theme {
 	d := *t
-	d.text, d.accent, d.good, d.warn = t.dim, t.dim, t.dim, t.dim
+	d.text, d.accent, d.good, d.warn, d.bad = t.dim, t.dim, t.dim, t.dim, t.dim
 
 	return d
 }
@@ -46,6 +46,8 @@ func (t *theme) tone(tn prompt.Tone) lipgloss.Style {
 		return t.good
 	case prompt.ToneWarn:
 		return t.warn
+	case prompt.ToneBad:
+		return t.bad
 	case prompt.ToneNone:
 	}
 

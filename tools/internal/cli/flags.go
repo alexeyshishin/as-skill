@@ -276,6 +276,7 @@ type doctorOpts struct {
 	project     string
 	harnessRoot string
 	platforms   []string
+	tui         bool
 }
 
 func parseDoctorArgs(args []string) (doctorOpts, error) {
@@ -284,6 +285,7 @@ func parseDoctorArgs(args []string) (doctorOpts, error) {
 	fs.StringVarP(&opts.project, "project", "p", ".", "")
 	fs.StringVar(&opts.harnessRoot, "harness-root", "", "")
 	fs.VarP(listValue{&opts.platforms}, "agent", "a", "")
+	fs.BoolVar(&opts.tui, "tui", false, "")
 
 	positionals, err := parseFlags(fs, args)
 	if err != nil {

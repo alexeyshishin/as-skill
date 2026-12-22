@@ -153,6 +153,10 @@ func RenderAgent(
 	return formatAgent(f, s, body, hdr)
 }
 
+func LinkStub(promptPath string) string {
+	return "Read `" + promptPath + "` and follow it exactly; it is your complete instructions.\n"
+}
+
 func modeBody(s source, srcPath string, mode lockfile.Mode, promptPath string) (string, error) {
 	switch mode {
 	case lockfile.ModeLink:
@@ -160,7 +164,7 @@ func modeBody(s source, srcPath string, mode lockfile.Mode, promptPath string) (
 			return "", fmt.Errorf("%s: link mode needs promptPath", srcPath)
 		}
 
-		return "Read `" + promptPath + "` and follow it exactly; it is your complete instructions.\n", nil
+		return LinkStub(promptPath), nil
 	case lockfile.ModeCopy:
 		body := strings.TrimLeft(s.body, "\n")
 		if !strings.HasSuffix(body, "\n") {

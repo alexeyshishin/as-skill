@@ -24,6 +24,12 @@ func (a *app) key(k tea.KeyMsg) tea.Cmd {
 		return nil
 	}
 
+	if s.kind == kindPage {
+		a.keyPage(k)
+
+		return nil
+	}
+
 	if k.String() == "esc" {
 		if s.open {
 			s.hideMatches()
@@ -45,6 +51,8 @@ func (a *app) dispatch(k tea.KeyMsg) tea.Cmd {
 	switch {
 	case a.cur.kind == kindInput:
 		return a.keyInput(k)
+	case a.cur.kind == kindBoard:
+		a.keyBoard(k)
 	case a.cur.focus:
 		a.keyPeek(k)
 	default:
@@ -166,7 +174,7 @@ func (a *app) answerConfirm(yes bool) {
 func (a *app) submitList() {
 	s := a.cur
 	switch s.kind {
-	case kindInput:
+	case kindInput, kindBoard, kindPage:
 	case kindConfirm:
 		a.answerConfirm(s.cursor == 0)
 	case kindSelect:

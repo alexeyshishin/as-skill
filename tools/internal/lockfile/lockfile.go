@@ -51,6 +51,7 @@ type Entry struct {
 	Platforms   []string  `json:"platforms,omitempty"`
 	SrcSHA256   string    `json:"src_sha256,omitempty"`
 	Items       []string  `json:"items,omitempty"`
+	RenderMode  Mode      `json:"render_mode,omitempty"`
 	InstalledAt time.Time `json:"installed_at"`
 }
 

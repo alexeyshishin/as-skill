@@ -14,6 +14,7 @@ const (
 	ToneNone Tone = iota
 	ToneGood
 	ToneWarn
+	ToneBad
 )
 
 type Option struct {
@@ -81,6 +82,55 @@ func Close(p Prompter) {
 	if c, ok := p.(io.Closer); ok {
 		_ = c.Close()
 	}
+}
+
+type Column struct {
+	Title string
+	Rank  int
+}
+
+type BoardRow struct {
+	Cells  []string
+	Tone   Tone
+	Detail []Detail
+}
+
+type Hint struct {
+	Key, Label string
+}
+
+type Board struct {
+	Title   string
+	Columns []Column
+	Rows    []BoardRow
+	Notes   []Detail
+	Keys    []Hint
+	Cursor  int
+	Status  []string
+}
+
+type BoardChoice struct {
+	Key string
+	Row int
+}
+
+type Boarder interface {
+	Board(id string, b Board) (BoardChoice, error)
+}
+
+type PageLine struct {
+	Text string
+	Tone Tone
+}
+
+type Page struct {
+	Title string
+	Lines []PageLine
+	Ask   string
+}
+
+type Pager interface {
+	Page(id string, p Page) (bool, error)
 }
 
 type Prompter interface {
