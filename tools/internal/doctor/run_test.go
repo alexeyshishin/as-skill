@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"claude-harness/tools/internal/lockfile"
+	"github.com/alexeyshishin/as-skill/tools/internal/lockfile"
 )
 
 func find(fs []Finding, code string) *Finding {

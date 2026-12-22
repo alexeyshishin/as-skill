@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"claude-harness/tools/internal/iostreams"
-	"claude-harness/tools/internal/lockfile"
+	"github.com/alexeyshishin/as-skill/tools/internal/iostreams"
+	"github.com/alexeyshishin/as-skill/tools/internal/lockfile"
 )
 
 func TestHelpText(t *testing.T) {

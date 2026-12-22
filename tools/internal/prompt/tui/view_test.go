@@ -7,7 +7,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"claude-harness/tools/internal/prompt"
+	"github.com/alexeyshishin/as-skill/tools/internal/prompt"
 )
 
 func multiApp(o []prompt.Option, w, h int) *app {

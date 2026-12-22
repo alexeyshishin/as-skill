@@ -1,7 +1,7 @@
 package install
 
 import (
-	"claude-harness/tools/internal/harness"
+	"github.com/alexeyshishin/as-skill/tools/internal/harness"
 )
 
 func (in *Installer) InstallDomain(reg *harness.Registry, name string, strict bool) error {

@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"strings"
 
-	"claude-harness/tools/internal/doctor"
-	"claude-harness/tools/internal/lint"
-	"claude-harness/tools/internal/lockfile"
+	"github.com/alexeyshishin/as-skill/tools/internal/doctor"
+	"github.com/alexeyshishin/as-skill/tools/internal/lint"
+	"github.com/alexeyshishin/as-skill/tools/internal/lockfile"
 )
 
 func runDoctor(args []string, d Deps) error {

@@ -3,7 +3,7 @@ package render
 import (
 	"testing"
 
-	"claude-harness/tools/internal/lockfile"
+	"github.com/alexeyshishin/as-skill/tools/internal/lockfile"
 )
 
 func TestMDCStub(t *testing.T) {

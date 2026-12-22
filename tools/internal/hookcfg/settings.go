@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"claude-harness/tools/internal/platform"
+	"github.com/alexeyshishin/as-skill/tools/internal/platform"
 )
 
 type member struct {

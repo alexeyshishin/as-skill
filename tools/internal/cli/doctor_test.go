@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"claude-harness/tools/internal/lint"
+	"github.com/alexeyshishin/as-skill/tools/internal/lint"
 )
 
 func findingsText(fs []lint.Finding) string {

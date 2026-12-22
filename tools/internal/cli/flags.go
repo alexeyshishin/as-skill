@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"claude-harness/tools/internal/platform"
+	"github.com/alexeyshishin/as-skill/tools/internal/platform"
 
 	"github.com/spf13/pflag"
 )

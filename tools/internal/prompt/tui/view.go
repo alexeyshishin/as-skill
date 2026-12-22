@@ -1,7 +1,7 @@
 package tui
 
 import (
-	"claude-harness/tools/internal/prompt"
+	"github.com/alexeyshishin/as-skill/tools/internal/prompt"
 
 	"regexp"
 	"strconv"

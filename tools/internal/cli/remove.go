@@ -5,11 +5,11 @@ import (
 	"path/filepath"
 	"strings"
 
-	"claude-harness/tools/internal/harness"
-	"claude-harness/tools/internal/install"
-	"claude-harness/tools/internal/lockfile"
-	"claude-harness/tools/internal/platform"
-	"claude-harness/tools/internal/prompt"
+	"github.com/alexeyshishin/as-skill/tools/internal/harness"
+	"github.com/alexeyshishin/as-skill/tools/internal/install"
+	"github.com/alexeyshishin/as-skill/tools/internal/lockfile"
+	"github.com/alexeyshishin/as-skill/tools/internal/platform"
+	"github.com/alexeyshishin/as-skill/tools/internal/prompt"
 )
 
 func recordedPlatforms(rows []lockfile.Entry) []platform.ID {

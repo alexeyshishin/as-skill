@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"claude-harness/tools/internal/lockfile"
-	"claude-harness/tools/internal/prompt"
+	"github.com/alexeyshishin/as-skill/tools/internal/lockfile"
+	"github.com/alexeyshishin/as-skill/tools/internal/prompt"
 )
 
 func TestDialogBackFromPlatformsGoesToCustomizeKeepingAnswers(t *testing.T) {

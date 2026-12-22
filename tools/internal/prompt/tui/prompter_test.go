@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"claude-harness/tools/internal/prompt"
+	"github.com/alexeyshishin/as-skill/tools/internal/prompt"
 )
 
 func headless(t *testing.T, keys string) (*tuiPrompter, *bytes.Buffer) {

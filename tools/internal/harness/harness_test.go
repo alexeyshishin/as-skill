@@ -36,7 +36,7 @@ func TestLocatorLocate(t *testing.T) {
 		return r
 	}
 	good := real(t.TempDir())
-	writeHarness(t, good, "claude-harness")
+	writeHarness(t, good, "github.com/alexeyshishin/as-skill")
 	bad := real(t.TempDir())
 	writeHarness(t, bad, "other")
 	unrelated := real(t.TempDir())
@@ -92,7 +92,7 @@ func TestLocatorLocate(t *testing.T) {
 
 func TestSkills(t *testing.T) {
 	dir := t.TempDir()
-	writeHarness(t, dir, "claude-harness")
+	writeHarness(t, dir, "github.com/alexeyshishin/as-skill")
 	got, err := Skills(dir, "x")
 	if err != nil || len(got) != 1 || got[0].Name != "s1" || got[0].Description != "does s1" {
 		t.Fatalf("%+v %v", got, err)
@@ -104,7 +104,7 @@ func TestSkills(t *testing.T) {
 
 func TestSkillOwnerRejectsPathLikeNames(t *testing.T) {
 	dir := t.TempDir()
-	writeHarness(t, dir, "claude-harness")
+	writeHarness(t, dir, "github.com/alexeyshishin/as-skill")
 	reg, err := LoadRegistry(dir)
 	if err != nil {
 		t.Fatal(err)

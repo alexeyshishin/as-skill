@@ -3,7 +3,7 @@ package render
 import (
 	"strings"
 
-	"claude-harness/tools/internal/lockfile"
+	"github.com/alexeyshishin/as-skill/tools/internal/lockfile"
 )
 
 func MDCStub(stem, rel, body string, mode lockfile.Mode) []byte {

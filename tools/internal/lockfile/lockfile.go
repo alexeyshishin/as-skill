@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"claude-harness/tools/internal/fsys"
+	"github.com/alexeyshishin/as-skill/tools/internal/fsys"
 )
 
 type Mode string

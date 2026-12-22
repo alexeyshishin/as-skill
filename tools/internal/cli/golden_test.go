@@ -2,9 +2,9 @@ package cli
 
 import (
 	"bytes"
-	"claude-harness/tools/internal/iostreams"
 	"flag"
 	"fmt"
+	"github.com/alexeyshishin/as-skill/tools/internal/iostreams"
 	"os"
 	"os/exec"
 	"path/filepath"

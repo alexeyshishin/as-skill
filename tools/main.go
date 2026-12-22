@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"os"
 
-	"claude-harness/tools/internal/cli"
-	"claude-harness/tools/internal/iostreams"
+	"github.com/alexeyshishin/as-skill/tools/internal/cli"
+	"github.com/alexeyshishin/as-skill/tools/internal/iostreams"
 )
 
 func main() {

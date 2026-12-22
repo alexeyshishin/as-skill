@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"testing"
 
-	"claude-harness/tools/internal/harness"
+	"github.com/alexeyshishin/as-skill/tools/internal/harness"
 )
 
 func TestProjectFlagRules(t *testing.T) {

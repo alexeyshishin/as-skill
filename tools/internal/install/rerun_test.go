@@ -6,10 +6,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"claude-harness/tools/internal/doctor"
-	"claude-harness/tools/internal/fsys"
-	"claude-harness/tools/internal/harness"
-	"claude-harness/tools/internal/lockfile"
+	"github.com/alexeyshishin/as-skill/tools/internal/doctor"
+	"github.com/alexeyshishin/as-skill/tools/internal/fsys"
+	"github.com/alexeyshishin/as-skill/tools/internal/harness"
+	"github.com/alexeyshishin/as-skill/tools/internal/lockfile"
 )
 
 func rerunSetup(t *testing.T, mode string) (*Installer, *harness.Registry, string) {

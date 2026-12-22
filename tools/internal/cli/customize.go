@@ -3,8 +3,8 @@ package cli
 import (
 	"errors"
 
-	"claude-harness/tools/internal/harness"
-	"claude-harness/tools/internal/prompt"
+	"github.com/alexeyshishin/as-skill/tools/internal/harness"
+	"github.com/alexeyshishin/as-skill/tools/internal/prompt"
 )
 
 type skillDomain struct {

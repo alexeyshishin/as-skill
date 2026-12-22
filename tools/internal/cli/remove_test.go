@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"claude-harness/tools/internal/lockfile"
+	"github.com/alexeyshishin/as-skill/tools/internal/lockfile"
 )
 
 func normLock(t *testing.T, project string) string {

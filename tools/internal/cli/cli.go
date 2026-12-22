@@ -1,12 +1,12 @@
 package cli
 
 import (
-	"claude-harness/tools/internal/harness"
-	"claude-harness/tools/internal/iostreams"
-	"claude-harness/tools/internal/prompt"
-	"claude-harness/tools/internal/prompt/tui"
 	"errors"
 	"fmt"
+	"github.com/alexeyshishin/as-skill/tools/internal/harness"
+	"github.com/alexeyshishin/as-skill/tools/internal/iostreams"
+	"github.com/alexeyshishin/as-skill/tools/internal/prompt"
+	"github.com/alexeyshishin/as-skill/tools/internal/prompt/tui"
 	"io"
 )
 
@@ -67,7 +67,7 @@ func Dispatch(args []string, d Deps) error {
 }
 
 func printUsage(w io.Writer) {
-	fmt.Fprint(w, `as-skill — add claude-harness domains and skills to a project's platform dirs (default .claude/)
+	_, _ = fmt.Fprint(w, `as-skill — add as-skill domains and skills to a project's platform dirs (default .claude/)
 
 Usage:
   as-skill add <name...> -p <path> -y   add domains and/or skills (symlinks by default);

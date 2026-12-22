@@ -5,7 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"claude-harness/tools/internal/fsys"
+	"github.com/alexeyshishin/as-skill/tools/internal/fsys"
 )
 
 func (in *Installer) ValidateInstall(p *Plan) error {

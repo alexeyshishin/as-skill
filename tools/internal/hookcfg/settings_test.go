@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"claude-harness/tools/internal/platform"
+	"github.com/alexeyshishin/as-skill/tools/internal/platform"
 )
 
 const registeredSettings = `{

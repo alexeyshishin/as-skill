@@ -1,7 +1,7 @@
 package harness
 
 import (
-	"claude-harness/tools/internal/fsys"
+	"github.com/alexeyshishin/as-skill/tools/internal/fsys"
 	"os"
 )
 

@@ -1,7 +1,7 @@
 ### step 1: 
 == stdout ==
 == stderr ==
-as-skill — add claude-harness domains and skills to a project's platform dirs (default .claude/)
+as-skill — add as-skill domains and skills to a project's platform dirs (default .claude/)
 
 Usage:
   as-skill add <name...> -p <path> -y   add domains and/or skills (symlinks by default);
@@ -38,7 +38,7 @@ Examples:
 == result ==
 no command given
 == combined ==
-as-skill — add claude-harness domains and skills to a project's platform dirs (default .claude/)
+as-skill — add as-skill domains and skills to a project's platform dirs (default .claude/)
 
 Usage:
   as-skill add <name...> -p <path> -y   add domains and/or skills (symlinks by default);
@@ -75,7 +75,7 @@ Examples:
 
 ### step 2: help
 == stdout ==
-as-skill — add claude-harness domains and skills to a project's platform dirs (default .claude/)
+as-skill — add as-skill domains and skills to a project's platform dirs (default .claude/)
 
 Usage:
   as-skill add <name...> -p <path> -y   add domains and/or skills (symlinks by default);
@@ -113,7 +113,7 @@ Examples:
 == result ==
 ok
 == combined ==
-as-skill — add claude-harness domains and skills to a project's platform dirs (default .claude/)
+as-skill — add as-skill domains and skills to a project's platform dirs (default .claude/)
 
 Usage:
   as-skill add <name...> -p <path> -y   add domains and/or skills (symlinks by default);
@@ -150,7 +150,7 @@ Examples:
 
 ### step 3: -h
 == stdout ==
-as-skill — add claude-harness domains and skills to a project's platform dirs (default .claude/)
+as-skill — add as-skill domains and skills to a project's platform dirs (default .claude/)
 
 Usage:
   as-skill add <name...> -p <path> -y   add domains and/or skills (symlinks by default);
@@ -188,7 +188,7 @@ Examples:
 == result ==
 ok
 == combined ==
-as-skill — add claude-harness domains and skills to a project's platform dirs (default .claude/)
+as-skill — add as-skill domains and skills to a project's platform dirs (default .claude/)
 
 Usage:
   as-skill add <name...> -p <path> -y   add domains and/or skills (symlinks by default);
@@ -226,7 +226,7 @@ Examples:
 ### step 4: frobnicate
 == stdout ==
 == stderr ==
-as-skill — add claude-harness domains and skills to a project's platform dirs (default .claude/)
+as-skill — add as-skill domains and skills to a project's platform dirs (default .claude/)
 
 Usage:
   as-skill add <name...> -p <path> -y   add domains and/or skills (symlinks by default);
@@ -263,7 +263,7 @@ Examples:
 == result ==
 unknown command "frobnicate"
 == combined ==
-as-skill — add claude-harness domains and skills to a project's platform dirs (default .claude/)
+as-skill — add as-skill domains and skills to a project's platform dirs (default .claude/)
 
 Usage:
   as-skill add <name...> -p <path> -y   add domains and/or skills (symlinks by default);

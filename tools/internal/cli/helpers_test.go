@@ -9,9 +9,9 @@ import (
 	"slices"
 	"testing"
 
-	"claude-harness/tools/internal/harness"
-	"claude-harness/tools/internal/iostreams"
-	"claude-harness/tools/internal/prompt"
+	"github.com/alexeyshishin/as-skill/tools/internal/harness"
+	"github.com/alexeyshishin/as-skill/tools/internal/iostreams"
+	"github.com/alexeyshishin/as-skill/tools/internal/prompt"
 )
 
 func run(t *testing.T, args ...string) (string, error) {
@@ -41,7 +41,7 @@ func markHarness(t *testing.T, root string) {
 	if err := os.MkdirAll(filepath.Join(root, "tools"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module claude-harness\n\ngo 1.21\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module github.com/alexeyshishin/as-skill\n\ngo 1.21\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(root, "tools", "main.go"), []byte("package main\n"), 0o644); err != nil {

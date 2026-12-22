@@ -1,15 +1,15 @@
 package harness
 
 import (
-	"claude-harness/tools/internal/fsys"
 	"fmt"
+	"github.com/alexeyshishin/as-skill/tools/internal/fsys"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 
-	"claude-harness/tools/internal/frontmatter"
-	"claude-harness/tools/internal/lockfile"
+	"github.com/alexeyshishin/as-skill/tools/internal/frontmatter"
+	"github.com/alexeyshishin/as-skill/tools/internal/lockfile"
 )
 
 var DomainKinds = []lockfile.Kind{lockfile.KindRules, lockfile.KindSkills, lockfile.KindAgents, lockfile.KindHooks}
@@ -183,14 +183,14 @@ func ResolveHarnessRoot(start string) (string, error) {
 		}
 		parent := filepath.Dir(dir)
 		if parent == dir {
-			return "", fmt.Errorf("no claude-harness checkout found at or above %q (looked for domains/) — pass --harness-root", abs)
+			return "", fmt.Errorf("no as-skill checkout found at or above %q (looked for domains/) — pass --harness-root", abs)
 		}
 		dir = parent
 	}
 }
 
 const (
-	harnessModule     = "claude-harness"
+	harnessModule     = "github.com/alexeyshishin/as-skill"
 	harnessEntrypoint = "tools/main.go"
 	manifestFile      = "manifest.yaml"
 )
@@ -279,7 +279,7 @@ func (l Locator) Locate(flag string) (string, error) {
 			return "", err
 		}
 		if !validHarnessRoot(root) {
-			return "", fmt.Errorf("%s is not a claude-harness checkout (need go.mod module claude-harness, tools/main.go, domains/*/manifest.yaml) — pass --harness-root", root)
+			return "", fmt.Errorf("%s is not a as-skill checkout (need go.mod module github.com/alexeyshishin/as-skill, tools/main.go, domains/*/manifest.yaml) — pass --harness-root", root)
 		}
 		return root, nil
 	}
@@ -295,7 +295,7 @@ func (l Locator) Locate(flag string) (string, error) {
 			}
 		}
 	}
-	return "", fmt.Errorf("no claude-harness checkout found from the current directory or the as-skill binary — pass --harness-root")
+	return "", fmt.Errorf("no as-skill checkout found from the current directory or the as-skill binary — pass --harness-root")
 }
 
 func (Locator) CwdRoot() (string, bool) {

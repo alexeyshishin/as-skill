@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"claude-harness/tools/internal/fsys"
-	"claude-harness/tools/internal/hookcfg"
-	"claude-harness/tools/internal/platform"
+	"github.com/alexeyshishin/as-skill/tools/internal/fsys"
+	"github.com/alexeyshishin/as-skill/tools/internal/hookcfg"
+	"github.com/alexeyshishin/as-skill/tools/internal/platform"
 )
 
 func (in *Installer) unregisterHooks(hookNames []string) {

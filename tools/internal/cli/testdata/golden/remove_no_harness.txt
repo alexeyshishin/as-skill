@@ -21,7 +21,7 @@ done -> <P>/.claude
 == stdout ==
 == stderr ==
 == result ==
-remove: --harness-root rejected: no claude-harness checkout found at or above "<P>/nowhere" (looked for domains/) — pass --harness-root
+remove: --harness-root rejected: no as-skill checkout found at or above "<P>/nowhere" (looked for domains/) — pass --harness-root
 == combined ==
 
 ### step 3: remove alpha -y -p <P>

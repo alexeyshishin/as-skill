@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"claude-harness/tools/internal/lint"
+	"github.com/alexeyshishin/as-skill/tools/internal/lint"
 )
 
 func runCheck(args []string, d Deps) error {

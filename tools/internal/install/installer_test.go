@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"claude-harness/tools/internal/harness"
-	"claude-harness/tools/internal/lockfile"
+	"github.com/alexeyshishin/as-skill/tools/internal/harness"
+	"github.com/alexeyshishin/as-skill/tools/internal/lockfile"
 )
 
 func TestUninstallOneRemovesOnlyTrackedEntriesMatchingRecordedMode(t *testing.T) {

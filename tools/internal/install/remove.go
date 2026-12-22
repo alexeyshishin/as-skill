@@ -8,10 +8,10 @@ import (
 	"sort"
 	"strings"
 
-	"claude-harness/tools/internal/fsys"
-	"claude-harness/tools/internal/harness"
-	"claude-harness/tools/internal/lockfile"
-	"claude-harness/tools/internal/platform"
+	"github.com/alexeyshishin/as-skill/tools/internal/fsys"
+	"github.com/alexeyshishin/as-skill/tools/internal/harness"
+	"github.com/alexeyshishin/as-skill/tools/internal/lockfile"
+	"github.com/alexeyshishin/as-skill/tools/internal/platform"
 )
 
 type RemoveTarget struct {

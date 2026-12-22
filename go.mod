@@ -1,4 +1,4 @@
-module claude-harness
+module github.com/alexeyshishin/as-skill
 
 go 1.25.0
 

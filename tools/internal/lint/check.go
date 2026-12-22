@@ -8,9 +8,9 @@ import (
 	"sort"
 	"strings"
 
-	"claude-harness/tools/internal/frontmatter"
-	"claude-harness/tools/internal/fsys"
-	"claude-harness/tools/internal/harness"
+	"github.com/alexeyshishin/as-skill/tools/internal/frontmatter"
+	"github.com/alexeyshishin/as-skill/tools/internal/fsys"
+	"github.com/alexeyshishin/as-skill/tools/internal/harness"
 )
 
 type CheckResult struct {
