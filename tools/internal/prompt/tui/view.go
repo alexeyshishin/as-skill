@@ -101,7 +101,12 @@ func (a *app) avail() int {
 		return defaultRows
 	}
 
-	return a.h - (chromeRows + len(a.crumbs) + len(a.descLines()))
+	rows := a.h - (chromeRows + len(a.crumbs) + len(a.descLines()))
+	if a.cur != nil && a.cur.budget != nil {
+		rows--
+	}
+
+	return rows
 }
 
 func (a *app) rows() int { return max(a.avail(), minRows) }
@@ -253,7 +258,12 @@ func (a *app) hints() [][2]string {
 
 		return append(h, back, [2]string{"ctrl+c", "quit"})
 	case kindMulti:
-		return [][2]string{move, {"space", "toggle"}, {"a", "all"}, {"enter", "confirm"}, back, {"q", "quit"}}
+		h := [][2]string{move, {"space", "toggle"}, {"a", "all"}}
+		if s.inspectable() {
+			h = append(h, [2]string{"tab", "inspect"})
+		}
+
+		return append(h, [2]string{"enter", "confirm"}, back, [2]string{"q", "quit"})
 	case kindConfirm:
 		h := [][2]string{{"y", "yes"}, {"n", "no"}}
 		if s.toggle != nil {
@@ -273,9 +283,12 @@ func (a *app) footer() string {
 	b := strings.Builder{}
 	b.WriteString(bar(th.text).Render(margin))
 
-	for i, h := range a.hints() {
+	hints := a.hints()
+	sep := footerSep(hints, a.width())
+
+	for i, h := range hints {
 		if i > 0 {
-			b.WriteString(bar(th.text).Render(crumbSep))
+			b.WriteString(bar(th.text).Render(sep))
 		}
 
 		b.WriteString(bar(th.accent).Render(h[0]))
@@ -288,6 +301,19 @@ func (a *app) footer() string {
 	}
 
 	return line
+}
+
+func footerSep(hints [][2]string, width int) string {
+	used := len(margin) + len(crumbSep)*(len(hints)-1)
+	for _, h := range hints {
+		used += ansi.StringWidth(h[0]) + 1 + ansi.StringWidth(h[1])
+	}
+
+	if used > width {
+		return hintSep
+	}
+
+	return crumbSep
 }
 
 func (a *app) crumbLines(w int) []string {
@@ -338,7 +364,7 @@ func (a *app) render() string {
 
 func (a *app) header(crumbs []string) []string {
 	th := a.th
-	lines := append([]string{"", margin + th.bold.Render("as-skill")}, crumbs...)
+	lines := append([]string{"", a.titleLine()}, crumbs...)
 
 	return append(lines, margin+th.rule.Render(strings.Repeat("─", max(a.width()-marginCols, 0))), "")
 }
@@ -356,6 +382,10 @@ func (a *app) screenLines() []string {
 	desc := a.descLines()
 
 	body := a.body()
+	if w := a.budgetWarning(); w != "" {
+		body = append(body, w)
+	}
+
 	if s.err != "" {
 		body = append(body, margin+th.bad.Render("✗ "+s.err))
 	}
@@ -402,6 +432,10 @@ func (a *app) body() []string {
 
 	if s.toggle != nil {
 		return append(a.toggleBody(), a.optionBody()...)
+	}
+
+	if a.drawerOpen() {
+		return a.drawerBody()
 	}
 
 	return a.optionBody()

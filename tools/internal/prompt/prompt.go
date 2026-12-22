@@ -21,6 +21,27 @@ type Option struct {
 	Hint, Tag    string
 	Selected     bool
 	Tone         Tone
+	Weight       int
+	Details      []Detail
+}
+
+type Detail struct {
+	Title, Text string
+	Tone        Tone
+}
+
+type Budget struct {
+	Base, Limit int
+}
+
+type Budgeter interface {
+	SetBudget(id string, b Budget)
+}
+
+func SetBudget(p Prompter, id string, b Budget) {
+	if s, ok := p.(Budgeter); ok {
+		s.SetBudget(id, b)
+	}
 }
 
 type Answer struct {
