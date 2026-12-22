@@ -40,7 +40,7 @@ Enable once per clone: `git config core.hooksPath .githooks`. Needs `golangci-li
 
 ## Adding a domain
 
-`domains/<name>/manifest.yaml` (`name`, `description`, `requires_env`, `targets`; `requires_bin` for an external CLI) plus optional `rules/`, `skills/`, `agents/`, `hooks/`. Every component gets the `<name>-` prefix. Add a row to the "Domains" table.
+`domains/<name>/manifest.yaml` (`name`, `description`, `requires_env`, `targets`; `requires_bin` for an external CLI; `support_hooks` for hook files that other hooks depend on, so `remove` cannot drop them on their own) plus optional `rules/`, `skills/`, `agents/`, `hooks/`. Every component gets the `<name>-` prefix. Add a row to the "Domains" table.
 
 An unmet `requires_env` makes `add all` skip the domain with a warning; an explicit `add <name>` fails.
 

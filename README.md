@@ -83,10 +83,10 @@ Without the script: `go build -o as-skill ./tools`.
 Quick start — in the project you are equipping:
 
 ```bash
-as-skill add
+as-skill
 ```
 
-A dialog opens: project → preset or domains → platforms → mode → confirmation. All commands, flags and modes (`symlink` / `--copy`) are described in [`tools/README.md`](tools/README.md).
+A menu opens: install a preset, install domains or skills, run doctor, or remove. The install dialog (also `as-skill add`) asks: project → preset or domains → platforms → mode → confirmation. All commands, flags and modes (`symlink` / `--copy`) are described in [`tools/README.md`](tools/README.md).
 
 ## Platforms
 
