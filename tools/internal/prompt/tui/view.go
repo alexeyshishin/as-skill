@@ -240,8 +240,8 @@ func window(total, off, rows int) span {
 
 func (a *app) hints() [][2]string {
 	s := a.cur
-	move := [2]string{"↑↓", "move"}
-	back := [2]string{"shift+tab", "back"}
+	move := [2]string{"↑↓/jk", "move"}
+	back := [2]string{"esc", "back"}
 
 	switch s.kind {
 	case kindInput:

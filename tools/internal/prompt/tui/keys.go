@@ -52,6 +52,8 @@ func (a *app) keyList(k tea.KeyMsg) tea.Cmd {
 		a.move(-1)
 	case "down", "j":
 		a.move(1)
+	case "backspace":
+		a.finish(result{back: true})
 	case "q":
 		a.finish(result{abort: true})
 	case "enter":

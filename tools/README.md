@@ -61,7 +61,7 @@ The repository copy is found automatically: `--harness-root` → up from cwd →
 
 ### Dialog
 
-It opens if stdin and stderr are terminals, `CI` is not set and `TERM` is not `dumb` (`add git | cat` opens it too). Otherwise names and `-y` (or `--dry-run`) are required, or it exits with a hint. Prompts are in English. `shift+tab` — a step back (steps answered in advance are skipped), earlier answers remain as defaults.
+It opens if stdin and stderr are terminals, `CI` is not set and `TERM` is not `dumb` (`add git | cat` opens it too). Otherwise names and `-y` (or `--dry-run`) are required, or it exits with a hint. Prompts are in English. `esc` or `backspace` (`shift+tab` works too) — a step back (steps answered in advance are skipped), earlier answers remain as defaults; in the project path field `backspace` deletes text. `↑↓` or `j`/`k` move, `space` toggles, `enter` confirms, `q` or `ctrl+c` quits without changes. The bottom bar lists the keys of the current screen.
 
 Names and flags answer their question in advance (names — domains, `-a` — platforms, `-p` — project, `--copy` — mode); `-y` takes all defaults.
 
