@@ -26,6 +26,7 @@ run the code-build skill with `<slug>`
    Prompt each:
    > Answer TERSE. Read `<absolute path of references/agents/<scope>.md>` and follow it exactly.
    > Plan: swarm-report/<slug>-plan.md. Your scope: <the files for this agent>.
+   Each agent edits only its own scope and returns YAML: `status`, `changed_files`, `tests_result`.
    If one agent's output changes a contract another needs (e.g. backend `api_changes`),
    pass that note into the dependent agent's prompt — or run backend first, then frontend.
 5. **Verify**: read each agent's `tests_result`. Any `status: blocked` or failing test →
@@ -34,4 +35,4 @@ run the code-build skill with `<slug>`
 6. **Write** `swarm-report/<slug>-build.md`: per-agent changed files, test commands +
    real results, cross-layer notes, `spawn_mode: parallel|sequential|inline`.
 7. **Report** to user: status per scope + test results. Quote real output — no "done"
-   without proof.
+   without proof: quoted test output.

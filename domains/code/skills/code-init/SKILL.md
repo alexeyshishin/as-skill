@@ -120,31 +120,11 @@ names verbatim. Order sections as below.
 
 ## Рабочий цикл (agent loop)
 
-Разработка идёт через четыре скилл-оркестратора. Каждый сам не правит код в основном
-цикле — он порождает субагентов и сводит их вывод. Артефакты между этапами —
-в `swarm-report/<slug>-*.md`.
-
-    /code-plan "<фича>"
-        → параллельно: code-planner (проектирует план) + code-skeptic (ищет, что
-          сломает) → merge → swarm-report/<slug>-plan.md
-    /code-build <slug>
-        → читает affected_files из плана, роутит по scope → backend / frontend / devops
-          пишут код и гоняют тесты → swarm-report/<slug>-build.md
-    /code-review <slug>
-        → code-reviewer, read-only, сверяет диф с планом → verdict: ship | rework
-    /code-debug "<симптом>"
-        → code-debugger: воспроизводит → лестница гипотез → минимальный фикс
-
-Петля: упал тест или `review: rework` → `/code-debug` → снова `/code-build` →
-`/code-review`. <если test-gate зарегистрирован:> Stop-хук `test-gate` не даёт объявить
-«готово», пока тесты реально не прогнаны. Планировать до билда, ревьюить после;
-`/code-debug` — только когда что-то сломалось, не для проектирования фич.
-`verdict: ship` закрывает петлю: после него — пополнение Memory Bank (см. ниже).
+`/code-plan "<фича>"` → `/code-build <slug>` → `/code-review <slug>`; сломалось — `/code-debug "<симптом>"`.
+Артефакты — в `swarm-report/<slug>-*.md`.
+<если test-gate зарегистрирован:> Stop-хук `test-gate` не даёт объявить «готово» без прогона тестов.
 
 ## Исполнители для /code-build
-
-`/code-build` сам код не пишет: берёт `affected_files` из плана, сопоставляет их с
-таблицей и зовёт по одному агенту на зону. Таблица — в `AGENTS.md`.
 
 | Агент | Зона | Файлы проекта |
 |-------|------|---------------|
@@ -154,40 +134,10 @@ names verbatim. Order sections as below.
 
 <только реально найденные строки; слой без агента — отдельной строкой: «нет исполнителя: <пути> — `general-purpose`»>
 
-- Задача или файл не попадает под зону ни одного исполнителя из таблицы — делает
-  `general-purpose`.
-- Зон несколько — агенты стартуют параллельно, каждый правит только свою зону.
-- Один слой меняет контракт другого (форма ответа API, env-переменная, порт) — сначала
-  автор контракта (обычно `backend`), его `contract_notes` уходят зависимому агенту в
-  промпт.
-- Агент отвечает YAML: `status`, `changed_files`, `tests_result`. `status: blocked` или
-  упавший тест — работа не готова; «готово» без процитированного вывода тестов не
-  принимается.
-
 ## Memory Bank
 
-`.memory-bank/` — долговременная память проекта. Агенты читают `.memory-bank/index.md` до
-работы и пополняют его после — но только когда задача **полностью** выполнена, иначе в
-память попадёт то, что завтра переделают.
-
-Задача полностью выполнена, когда верно всё сразу:
-1. шаги плана сделаны, acceptance criteria выполнены;
-2. проверки из «Проверки перед завершением» прогнаны, вывод зелёный и процитирован;
-3. `/code-review` дал `verdict: ship`;
-4. нет открытых blockers, `rework` и `status: blocked`.
-
-Когда все четыре пункта верны:
-- Пишет один агент за раз, не параллельные исполнители: основной цикл поручает запись
-  одному из них (или делает сам). В поручении явно указана зона `.memory-bank/` — это
-  единственное исключение из «правь только свою зону».
-- Запись идёт через навык `memory-bank`: он отсекает мелочь (нужен importance ≥ 2) и
-  требует сначала прочитать уже записанное. Правки из `MEMORY_SUGGESTION` применяются
-  сразу, без ожидания подтверждения.
-- Пишем устойчивое: архитектурные решения, контракты API и схемы, конвенции, смену
-  стека, статус задачи в `tasks/`. Не пишем: детали реализации, эксперименты, мелкие
-  рефакторинги, секреты.
-- Обновлять нечего — ответить `NO_MEMORY_UPDATE` с причиной в одну фразу. Молчание не
-  считается ответом.
+`.memory-bank/` — долговременная память проекта: читай `.memory-bank/index.md` до работы.
+Пополняй только после полностью выполненной задачи, через навык `memory-bank`.
 
 ## Модели
 
@@ -245,8 +195,8 @@ names verbatim. Order sections as below.
   the Step 2 executor detection, one row per agent whose file is present under `.codex/agents`, `.cursor/agents`,
   `.opencode/agents` or (Claude) `.claude/agents` <!-- claude-path-ok -->
   and that owns at least one real path. Agent not
-  installed on any platform or no matching files → no row. Keep the four bullets under
-  the table as written.
+  installed on any platform or no matching files → no row. Nothing else goes under the
+  table: how to spawn agents lives in the `code-build` skill.
 - **Поиск по коду** goes in verbatim, only when the Step 2 dry-run printed all `present` or
   the user agreed to the Step 4 setup; otherwise drop it.
 - **Поиск информации** goes in verbatim, only when an `advanced-search` skill directory
