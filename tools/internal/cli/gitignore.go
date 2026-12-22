@@ -48,7 +48,7 @@ func (r *addDialogRun) stepConfirm() (bool, error) {
 		return false, nil
 	}
 
-	summary := addSummary(r.opts, r.pl, r.platSrc, r.d.Locator)
+	summary := r.summary()
 	if len(entries) == 0 {
 		return true, confirm(r.p, "Install?", summary)
 	}
@@ -69,6 +69,15 @@ func (r *addDialogRun) stepConfirm() (bool, error) {
 	}
 
 	return true, nil
+}
+
+func (r *addDialogRun) summary() string {
+	s := addSummary(r.opts, r.pl, r.platSrc, r.d.Locator)
+	if r.preset != nil {
+		return "preset:    " + r.preset.Name + "\n" + s
+	}
+
+	return s
 }
 
 func (r *addDialogRun) ignoreDefault() bool {

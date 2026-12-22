@@ -32,7 +32,12 @@ func runCheck(args []string, d Deps) error {
 		return fmt.Errorf("check: %d failure(s)", len(res.Findings))
 	}
 
-	_, _ = fmt.Fprintf(ios.Stdout(), "check: OK — %d manifest(s), %d SKILL.md(s)\n", res.Domains, res.Skills)
+	presets := ""
+	if res.Presets > 0 {
+		presets = fmt.Sprintf(", %d preset(s)", res.Presets)
+	}
+
+	_, _ = fmt.Fprintf(ios.Stdout(), "check: OK — %d manifest(s), %d SKILL.md(s)%s\n", res.Domains, res.Skills, presets)
 
 	return nil
 }

@@ -42,6 +42,7 @@
 
 ```text
 as-skill/
+├── presets/                 # профили установки (manifest.yaml на пресет)
 ├── domains/                 # Single Source of Truth
 │   ├── obsidian/
 │   │   ├── manifest.yaml    # targets, requires_env
@@ -101,7 +102,7 @@ source install.sh   # соберёт as-skill и добавит в PATH (тек�
 as-skill add
 ```
 
-Откроется диалог: проект → домены → платформы → режим → подтверждение. Все команды, флаги и режимы (`symlink` / `--copy`) — в [`tools/README_RUS.md`](tools/README_RUS.md).
+Откроется диалог: проект → пресет или домены → платформы → режим → подтверждение. Все команды, флаги и режимы (`symlink` / `--copy`) — в [`tools/README_RUS.md`](tools/README_RUS.md).
 
 ## Платформы
 
