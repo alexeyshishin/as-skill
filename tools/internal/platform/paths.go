@@ -14,37 +14,44 @@ const (
 	AgentsRulesDir  = AgentsRoot + "/rules"
 )
 
-var capGaps = map[ID]string{
-	Codex:    "agents: frontmatter edits not live (doctor reports STALE); hooks: needs trust via /hooks",
-	Cursor:   "agents: frontmatter edits not live (doctor reports STALE); hooks: stop cannot block",
-	OpenCode: "agents: frontmatter edits not live (doctor reports STALE); hooks: unsupported",
+func CapGap(id ID) string {
+	return map[ID]string{
+		Codex:    "agents: frontmatter edits not live (doctor reports STALE); hooks: needs trust via /hooks",
+		Cursor:   "agents: frontmatter edits not live (doctor reports STALE); hooks: stop cannot block",
+		OpenCode: "agents: frontmatter edits not live (doctor reports STALE); hooks: unsupported",
+	}[id]
 }
-
-func CapGap(id ID) string { return capGaps[id] }
 
 func AllSkillDirs() []string {
 	seen := map[string]bool{}
+
 	var out []string
-	for _, id := range order {
-		for _, d := range table[id].SkillDirsRead {
+
+	for _, id := range platformOrder() {
+		for _, d := range platformTable()[id].SkillDirsRead {
 			if !seen[d] {
 				seen[d] = true
 				out = append(out, d)
 			}
 		}
 	}
+
 	sort.Strings(out)
+
 	return out
 }
 
 func LinkRoots() []string {
 	out := []string{AgentsRoot}
-	for _, id := range order {
+
+	for _, id := range platformOrder() {
 		if id != Claude {
 			out = append(out, "."+string(id))
 		}
 	}
+
 	sort.Strings(out)
+
 	return out
 }
 
@@ -54,6 +61,7 @@ func IsLinkRoot(root string) bool {
 			return true
 		}
 	}
+
 	return false
 }
 

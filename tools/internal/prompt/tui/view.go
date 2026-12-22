@@ -1,8 +1,6 @@
 package tui
 
 import (
-	"claude-harness/tools/internal/prompt"
-
 	"regexp"
 	"strconv"
 	"strings"
@@ -10,20 +8,42 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/alexeyshishin/as-skill/tools/internal/prompt"
 )
 
 const (
 	margin      = "  "
+	marginCols  = 2 * len(margin)
 	defaultRows = 12
 	maxLabel    = 32
+
+	defaultWidth       = 80
+	minDescWidth       = 20
+	minKeyedWrapWidth  = 10
+	minRowWidth        = 10
+	minRows            = 3
+	minHintWidth       = 4
+	minTagGap          = 2
+	minCrumbValueWidth = 4
+	minInputWidth      = 8
+
+	chromeRows = 9
+	leadCols   = 2
+	markCols   = 2
+	tagPad     = 2
+	hintSep    = "  "
+	crumbSep   = "   "
+	inputPad   = 4
 )
 
 var keyedLine = regexp.MustCompile(`^([a-z]{3,10}):(\s+)(.*)$`)
 
 func (a *app) width() int {
 	if a.w <= 0 {
-		return 80
+		return defaultWidth
 	}
+
 	return a.w
 }
 
@@ -32,130 +52,212 @@ func (a *app) descLines() []string {
 	if s == nil || strings.TrimSpace(s.desc) == "" {
 		return nil
 	}
-	th := a.th
-	limit := max(a.width()-2*len(margin), 20)
+
+	limit := max(a.width()-marginCols, minDescWidth)
+
 	var out []string
+
 	for _, line := range strings.Split(s.desc, "\n") {
 		if m := keyedLine.FindStringSubmatch(line); m != nil {
-			keyW := len(m[1]) + 1 + len(m[2])
-			keySt, valSt := th.dim, th.text
-			if m[1] == "warning" {
-				keySt, valSt = th.warn, th.warn
-			}
-			parts := strings.Split(ansi.Wrap(m[3], max(limit-keyW, 10), ""), "\n")
-			for i, part := range parts {
-				if i == 0 {
-					out = append(out, margin+keySt.Render(m[1]+":"+m[2])+valSt.Render(part))
-				} else {
-					out = append(out, margin+strings.Repeat(" ", keyW)+valSt.Render(part))
-				}
-			}
+			out = append(out, a.keyedLines(m, limit)...)
+
 			continue
 		}
+
 		for _, part := range strings.Split(ansi.Wrap(line, limit, ""), "\n") {
-			out = append(out, margin+th.text.Render(part))
+			out = append(out, margin+a.th.text.Render(part))
 		}
 	}
+
 	return append(out, "")
+}
+
+func (a *app) keyedLines(m []string, limit int) []string {
+	th := &a.th
+	keyW := len(m[1]) + 1 + len(m[2])
+
+	keySt, valSt := th.dim, th.text
+	if m[1] == "warning" {
+		keySt, valSt = th.warn, th.warn
+	}
+
+	var out []string
+
+	parts := strings.Split(ansi.Wrap(m[3], max(limit-keyW, minKeyedWrapWidth), ""), "\n")
+	for i, part := range parts {
+		if i == 0 {
+			out = append(out, margin+keySt.Render(m[1]+":"+m[2])+valSt.Render(part))
+		} else {
+			out = append(out, margin+strings.Repeat(" ", keyW)+valSt.Render(part))
+		}
+	}
+
+	return out
 }
 
 func (a *app) avail() int {
 	if a.h <= 0 {
 		return defaultRows
 	}
-	return a.h - (4 + len(a.crumbs) + 2 + len(a.descLines()) + 1 + 2)
+
+	return a.h - (chromeRows + len(a.crumbs) + len(a.descLines()))
 }
 
-func (a *app) rows() int { return max(a.avail(), 3) }
+func (a *app) rows() int { return max(a.avail(), minRows) }
 
 func lowerFirst(s string) string {
 	r := []rune(s)
 	if len(r) > 1 && unicode.IsUpper(r[0]) && unicode.IsLower(r[1]) {
 		r[0] = unicode.ToLower(r[0])
 	}
+
 	return string(r)
 }
 
-func (a *app) row(sel bool, mark string, markSt lipgloss.Style, label, hint, tag string, tone prompt.Tone, labelW int) string {
-	th := a.th
-	st := func(s lipgloss.Style) lipgloss.Style {
+func rowStyler(th *theme, sel bool) func(lipgloss.Style) lipgloss.Style {
+	return func(s lipgloss.Style) lipgloss.Style {
 		if sel {
 			return s.Background(th.rowBg)
 		}
+
 		return s
 	}
-	inner := max(a.width()-2*len(margin), 10)
+}
+
+func (a *app) row(
+	sel bool, mark string, markSt lipgloss.Style, label, hint, tag string, tone prompt.Tone, labelW int,
+) string {
+	th := &a.th
+	st := rowStyler(th, sel)
+	inner := max(a.width()-marginCols, minRowWidth)
+
 	var b strings.Builder
+
+	used := writeRowLead(&b, st, th, sel, mark, markSt)
+
+	labSt := th.text
+	if sel {
+		labSt = th.bold
+	}
+
+	lab := ansi.Truncate(label, labelW, "…")
+	labW := ansi.StringWidth(lab)
+	b.WriteString(st(labSt).Render(lab))
+
+	used += labW
+
+	tagW := 0
+	if tag != "" {
+		tagW = ansi.StringWidth(tag) + tagPad
+	}
+
+	if hint != "" {
+		b.WriteString(st(th.text).Render(strings.Repeat(" ", labelW-labW)))
+
+		used += labelW - labW
+		used += writeRowHint(&b, st, th, hint, inner-used-len(hintSep)-tagW)
+	}
+
+	writeRowTail(&b, st, th, sel, tone, tag, inner, used)
+
+	return b.String()
+}
+
+func writeRowTail(
+	b *strings.Builder,
+	st func(lipgloss.Style) lipgloss.Style,
+	th *theme,
+	sel bool,
+	tone prompt.Tone,
+	tag string,
+	inner, used int,
+) {
+	if tag != "" {
+		gap := max(inner-used-ansi.StringWidth(tag), minTagGap)
+		b.WriteString(st(th.text).Render(strings.Repeat(" ", gap)))
+		b.WriteString(st(th.tone(tone)).Render(tag))
+
+		return
+	}
+
+	if sel && inner > used {
+		b.WriteString(st(th.text).Render(strings.Repeat(" ", inner-used)))
+	}
+}
+
+func writeRowLead(
+	b *strings.Builder, st func(lipgloss.Style) lipgloss.Style, th *theme, sel bool, mark string, markSt lipgloss.Style,
+) int {
 	b.WriteString(margin)
+
 	if sel {
 		b.WriteString(st(th.accent).Render("▌"))
 	} else {
 		b.WriteString(" ")
 	}
+
 	b.WriteString(st(th.text).Render(" "))
-	used := 2
+
+	used := leadCols
+
 	if mark != "" {
 		b.WriteString(st(markSt).Render(mark))
 		b.WriteString(st(th.text).Render(" "))
-		used += 2
+
+		used += markCols
 	}
-	labSt := th.text
-	if sel {
-		labSt = th.bold
-	}
-	lab := ansi.Truncate(label, labelW, "…")
-	labW := ansi.StringWidth(lab)
-	b.WriteString(st(labSt).Render(lab))
-	used += labW
-	tagW := 0
-	if tag != "" {
-		tagW = ansi.StringWidth(tag) + 2
-	}
-	if hint != "" {
-		b.WriteString(st(th.text).Render(strings.Repeat(" ", labelW-labW)))
-		used += labelW - labW
-		if avail := inner - used - 2 - tagW; avail >= 4 {
-			h := ansi.Truncate(hint, avail, "…")
-			b.WriteString(st(th.text).Render("  "))
-			b.WriteString(st(th.dim).Render(h))
-			used += 2 + ansi.StringWidth(h)
-		}
-	}
-	if tag != "" {
-		gap := max(inner-used-ansi.StringWidth(tag), 2)
-		b.WriteString(st(th.text).Render(strings.Repeat(" ", gap)))
-		b.WriteString(st(th.tone(tone)).Render(tag))
-	} else if sel && inner > used {
-		b.WriteString(st(th.text).Render(strings.Repeat(" ", inner-used)))
-	}
-	return b.String()
+
+	return used
 }
 
-func window(total, off, rows int) (start, end, hidden int) {
-	if total <= rows || rows < 2 {
-		return 0, total, 0
+func writeRowHint(b *strings.Builder, st func(lipgloss.Style) lipgloss.Style, th *theme, hint string, avail int) int {
+	if avail < minHintWidth {
+		return 0
 	}
+
+	h := ansi.Truncate(hint, avail, "…")
+
+	b.WriteString(st(th.text).Render(hintSep))
+	b.WriteString(st(th.dim).Render(h))
+
+	return len(hintSep) + ansi.StringWidth(h)
+}
+
+type span struct {
+	start, end, hidden int
+}
+
+func window(total, off, rows int) span {
+	if total <= rows || rows < 2 {
+		return span{start: 0, end: total, hidden: 0}
+	}
+
 	w := rows - 1
-	start = min(max(off, 0), total-w)
-	return start, start + w, total - w
+	start := min(max(off, 0), total-w)
+
+	return span{start: start, end: start + w, hidden: total - w}
 }
 
 func (a *app) hints() [][2]string {
 	s := a.cur
 	move := [2]string{"↑↓", "move"}
 	back := [2]string{"shift+tab", "back"}
+
 	switch s.kind {
 	case kindInput:
 		h := [][2]string{{"enter", "continue"}}
 		if s.complete {
 			h = append(h, [2]string{"tab", "complete"})
 		}
+
 		return append(h, back, [2]string{"ctrl+c", "quit"})
 	case kindMulti:
 		return [][2]string{move, {"space", "toggle"}, {"a", "all"}, {"enter", "confirm"}, back, {"q", "quit"}}
 	case kindConfirm:
 		return [][2]string{{"y", "yes"}, {"n", "no"}, {"enter", "confirm"}, back, {"q", "quit"}}
+	case kindSelect:
 	}
+
 	return [][2]string{move, {"enter", "select"}, back, {"q", "quit"}}
 }
 
@@ -164,103 +266,164 @@ func (a *app) footer() string {
 	bar := func(s lipgloss.Style) lipgloss.Style { return s.Background(th.barBg) }
 	b := strings.Builder{}
 	b.WriteString(bar(th.text).Render(margin))
+
 	for i, h := range a.hints() {
 		if i > 0 {
-			b.WriteString(bar(th.text).Render("   "))
+			b.WriteString(bar(th.text).Render(crumbSep))
 		}
+
 		b.WriteString(bar(th.accent).Render(h[0]))
 		b.WriteString(bar(th.text).Render(" " + h[1]))
 	}
+
 	line := ansi.Truncate(b.String(), a.width(), "")
 	if gap := a.width() - ansi.StringWidth(line); gap > 0 {
 		line += bar(th.text).Render(strings.Repeat(" ", gap))
 	}
+
 	return line
+}
+
+func (a *app) crumbLines(w int) []string {
+	th := a.th
+
+	labW := 0
+	for _, c := range a.crumbs {
+		labW = max(labW, ansi.StringWidth(c.label))
+	}
+
+	var lines []string
+
+	for _, c := range a.crumbs {
+		val := ansi.Truncate(c.value, max(w-marginCols-labW-len(crumbSep), minCrumbValueWidth), "…")
+		label := c.label + strings.Repeat(" ", labW-ansi.StringWidth(c.label))
+		lines = append(lines, margin+th.dim.Render(label)+crumbSep+th.text.Render(val))
+	}
+
+	return lines
 }
 
 func (a *app) render() string {
 	th := a.th
 	w := a.width()
 	lines := []string{"", margin + th.bold.Render("as-skill")}
-	labW := 0
-	for _, c := range a.crumbs {
-		labW = max(labW, ansi.StringWidth(c.label))
-	}
-	for _, c := range a.crumbs {
-		val := ansi.Truncate(c.value, max(w-2*len(margin)-labW-3, 4), "…")
-		lines = append(lines, margin+th.dim.Render(c.label+strings.Repeat(" ", labW-ansi.StringWidth(c.label)))+"   "+th.text.Render(val))
-	}
-	lines = append(lines, margin+th.rule.Render(strings.Repeat("─", max(w-2*len(margin), 0))), "")
+	lines = append(lines, a.crumbLines(w)...)
+
+	lines = append(lines, margin+th.rule.Render(strings.Repeat("─", max(w-marginCols, 0))), "")
+
 	s := a.cur
 	if s != nil {
 		lines = append(lines, margin+th.dim.Render(lowerFirst(s.title)), "")
 		lines = append(lines, a.descLines()...)
+
 		lines = append(lines, a.body()...)
 		if s.err != "" {
 			lines = append(lines, margin+th.bad.Render("✗ "+s.err))
 		}
 	}
+
 	for i, l := range lines {
 		lines[i] = ansi.Truncate(l, w, "")
 	}
+
 	if a.h <= 0 {
 		if s != nil {
 			lines = append(lines, "", a.footer())
 		}
+
 		return strings.Join(lines, "\n")
 	}
-	limit := a.h - 1
-	if len(lines) > limit {
-		lines = lines[:limit]
-	}
-	for len(lines) < limit {
-		lines = append(lines, "")
-	}
+
+	fitted := fitLines(lines, a.h)
+
 	foot := ""
 	if s != nil {
 		foot = a.footer()
 	}
-	return strings.Join(append(lines, foot), "\n")
+
+	return strings.Join(append(fitted, foot), "\n")
+}
+
+func fitLines(lines []string, h int) []string {
+	limit := h - 1
+	if len(lines) > limit {
+		lines = lines[:limit]
+	}
+
+	for len(lines) < limit {
+		lines = append(lines, "")
+	}
+
+	return lines
 }
 
 func (a *app) body() []string {
 	s := a.cur
-	th := a.th
 	if s.kind == kindInput {
-		s.input.Width = max(a.width()-2*len(margin)-4, 8)
-		out := []string{margin + th.accent.Render("▌") + " " + s.input.View()}
-		if s.open {
-			start, end, hidden := window(len(s.matches), s.moff, a.matchRows())
-			for i := start; i < end; i++ {
-				_, name := splitPath(strings.TrimSuffix(s.matches[i], "/"))
-				out = append(out, a.row(i == s.msel, "", th.text, name+"/", "", "", prompt.ToneNone, maxLabel))
-			}
-			if hidden > 0 {
-				out = append(out, margin+"  "+th.dim.Render("… "+strconv.Itoa(hidden)+" more"))
-			}
-		}
-		return out
+		return a.inputBody()
 	}
+
+	return a.optionBody()
+}
+
+func (a *app) inputBody() []string {
+	s := a.cur
+	th := a.th
+
+	s.input.Width = max(a.width()-marginCols-inputPad, minInputWidth)
+
+	out := []string{margin + th.accent.Render("▌") + " " + s.input.View()}
+	if s.open {
+		sp := window(len(s.matches), s.moff, a.matchRows())
+		for i := sp.start; i < sp.end; i++ {
+			name := splitPath(strings.TrimSuffix(s.matches[i], "/")).base
+			out = append(out, a.row(i == s.msel, "", th.text, name+"/", "", "", prompt.ToneNone, maxLabel))
+		}
+
+		if sp.hidden > 0 {
+			out = append(out, margin+strings.Repeat(" ", leadCols)+th.dim.Render("… "+strconv.Itoa(sp.hidden)+" more"))
+		}
+	}
+
+	return out
+}
+
+func (a *app) optionBody() []string {
+	s := a.cur
+	th := &a.th
+
 	labelW := 0
 	for _, o := range s.opts {
 		labelW = max(labelW, ansi.StringWidth(o.Label))
 	}
+
 	labelW = min(labelW, maxLabel)
-	start, end, hidden := window(len(s.opts), s.off, a.rows())
+	sp := window(len(s.opts), s.off, a.rows())
+
 	var out []string
-	for i := start; i < end; i++ {
+
+	for i := sp.start; i < sp.end; i++ {
 		o := s.opts[i]
-		mark, markSt := "", th.text
-		if s.kind == kindMulti {
-			mark, markSt = "○", th.dim
-			if s.checked[i] {
-				mark, markSt = "●", th.accent
-			}
-		}
+		mark, markSt := multiMark(s, i, th)
+
 		out = append(out, a.row(i == s.cursor, mark, markSt, o.Label, o.Hint, o.Tag, o.Tone, labelW))
 	}
-	if hidden > 0 {
-		out = append(out, margin+"  "+th.dim.Render("… "+strconv.Itoa(hidden)+" more"))
+
+	if sp.hidden > 0 {
+		out = append(out, margin+strings.Repeat(" ", leadCols)+th.dim.Render("… "+strconv.Itoa(sp.hidden)+" more"))
 	}
+
 	return out
+}
+
+func multiMark(s *screen, i int, th *theme) (string, lipgloss.Style) {
+	if s.kind != kindMulti {
+		return "", th.text
+	}
+
+	if s.checked[i] {
+		return "●", th.accent
+	}
+
+	return "○", th.dim
 }

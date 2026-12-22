@@ -31,7 +31,7 @@ before:                       after:
 
 Base rules (PARA, tags, templates, style, naming) — in `references/rules/`. In particular: `knowledge-structures.md` (MOC), `note-types-frontmatter.md` (frontmatter), `workflows.md` (plan → confirmation → action protocol), `file-naming.md` (names).
 
-**Vault root folder (`<vault>/`):** set at install time (`--vault` or the `OBSIDIAN_VAULT` env var). See `references/rules/vault-struct.md`.
+**Vault root folder (`<vault>/`):** the project directory the domain is installed into. See `references/rules/vault-struct.md`.
 **Output language:** Russian, technical terms in English.
 
 ---

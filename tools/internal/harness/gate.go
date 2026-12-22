@@ -1,8 +1,9 @@
 package harness
 
 import (
-	"claude-harness/tools/internal/fsys"
 	"os"
+
+	"github.com/alexeyshishin/as-skill/tools/internal/fsys"
 )
 
 type MissKind int
@@ -23,11 +24,13 @@ func (m *Manifest) GateWith(lookupEnv func(string) string, hasBin func(string) b
 			return Miss{Kind: MissEnv, Name: e}, true
 		}
 	}
+
 	for _, b := range m.RequiresBin {
 		if !hasBin(b) {
 			return Miss{Kind: MissBin, Name: b}, true
 		}
 	}
+
 	return Miss{}, false
 }
 

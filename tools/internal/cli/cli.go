@@ -1,13 +1,14 @@
 package cli
 
 import (
-	"claude-harness/tools/internal/harness"
-	"claude-harness/tools/internal/iostreams"
-	"claude-harness/tools/internal/prompt"
-	"claude-harness/tools/internal/prompt/tui"
 	"errors"
 	"fmt"
 	"io"
+
+	"github.com/alexeyshishin/as-skill/tools/internal/harness"
+	"github.com/alexeyshishin/as-skill/tools/internal/iostreams"
+	"github.com/alexeyshishin/as-skill/tools/internal/prompt"
+	"github.com/alexeyshishin/as-skill/tools/internal/prompt/tui"
 )
 
 type Deps struct {
@@ -21,6 +22,7 @@ func (d Deps) newPrompter() prompt.Prompter {
 	if d.Prompter == nil {
 		return tui.New()
 	}
+
 	return d.Prompter()
 }
 
@@ -28,6 +30,7 @@ func (d Deps) interactive() bool {
 	if d.Interactive == nil {
 		return prompt.IsInteractive()
 	}
+
 	return d.Interactive()
 }
 
@@ -35,39 +38,47 @@ func Run(args []string) error { return Main(args, iostreams.Std()) }
 
 func Main(args []string, ios *iostreams.IOStreams) error { return Dispatch(args, Deps{IO: ios}) }
 
+func runHelp(_ []string, d Deps) error {
+	printUsage(d.IO.Stdout())
+
+	return nil
+}
+
 func Dispatch(args []string, d Deps) error {
 	if d.IO == nil {
 		d.IO = iostreams.Std()
 	}
+
 	ios := d.IO
 	if len(args) == 0 {
 		printUsage(ios.Stderr())
+
 		return errors.New("no command given")
 	}
-	switch args[0] {
-	case "add":
-		return runAdd(args[1:], d)
-	case "remove":
-		return runRemove(args[1:], d)
-	case "list":
-		return runList(args[1:], d)
-	case "doctor":
-		return runDoctor(args[1:], d)
-	case "hooks":
-		return runHooks(args[1:], d)
-	case "check":
-		return runCheck(args[1:], d)
-	case "help", "-h", "--help":
-		printUsage(ios.Stdout())
-		return nil
-	default:
-		printUsage(ios.Stderr())
-		return fmt.Errorf("unknown command %q", args[0])
+
+	commands := map[string]func([]string, Deps) error{
+		"add":    runAdd,
+		"remove": runRemove,
+		"list":   runList,
+		"doctor": runDoctor,
+		"hooks":  runHooks,
+		"check":  runCheck,
+		"help":   runHelp,
+		"-h":     runHelp,
+		"--help": runHelp,
 	}
+
+	if run, ok := commands[args[0]]; ok {
+		return run(args[1:], d)
+	}
+
+	printUsage(ios.Stderr())
+
+	return fmt.Errorf("unknown command %q", args[0])
 }
 
 func printUsage(w io.Writer) {
-	fmt.Fprint(w, `as-skill — add claude-harness domains and skills to a project's platform dirs (default .claude/)
+	_, _ = fmt.Fprint(w, `as-skill — add as-skill domains and skills to a project's platform dirs (default .claude/)
 
 Usage:
   as-skill add <name...> -p <path> -y   add domains and/or skills (symlinks by default);

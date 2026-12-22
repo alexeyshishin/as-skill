@@ -11,7 +11,7 @@ type ForeignError struct {
 }
 
 func (e *ForeignError) Error() string {
-	return fmt.Sprintf("%s exists, not tracked by as-skill", e.Path)
+	return e.Path + " exists, not tracked by as-skill"
 }
 
 type Prior struct {
@@ -26,53 +26,82 @@ type Linked struct {
 }
 
 func LinkOne(src, dst string, dryRun, force bool, tracked func(dst string) (mode string, ok bool)) (Prior, error) {
-	var prior Prior
-	if _, err := os.Lstat(dst); err == nil {
-		mode, ok := tracked(dst)
-		prior = Prior{Tracked: ok, Mode: mode}
-		if !ok && !force {
-			return prior, &ForeignError{Path: dst}
-		}
-		if !dryRun {
-			if err := os.RemoveAll(dst); err != nil {
-				return prior, fmt.Errorf("removing %s: %w", dst, err)
-			}
-		}
-	} else if !os.IsNotExist(err) {
+	prior, err := clearExisting(dst, dryRun, force, tracked)
+	if err != nil {
 		return prior, err
 	}
 
 	if dryRun {
 		return prior, nil
 	}
+
 	if err := os.Symlink(src, dst); err != nil {
 		return prior, fmt.Errorf("linking %s -> %s: %w", src, dst, err)
 	}
+
 	return prior, nil
 }
 
-func LinkTreeWith(skipReadme bool, src, dstDir string, dryRun bool, skip func(name string) bool, link func(src, dst string) error) ([]Linked, error) {
+func clearExisting(dst string, dryRun, force bool, tracked func(dst string) (mode string, ok bool)) (Prior, error) {
+	var prior Prior
+
+	if _, err := os.Lstat(dst); err != nil {
+		if os.IsNotExist(err) {
+			return prior, nil
+		}
+
+		return prior, err
+	}
+
+	mode, ok := tracked(dst)
+
+	prior = Prior{Tracked: ok, Mode: mode}
+	if !ok && !force {
+		return prior, &ForeignError{Path: dst}
+	}
+
+	if dryRun {
+		return prior, nil
+	}
+
+	if err := os.RemoveAll(dst); err != nil {
+		return prior, fmt.Errorf("removing %s: %w", dst, err)
+	}
+
+	return prior, nil
+}
+
+func LinkTreeWith(
+	skipReadme bool, src, dstDir string, dryRun bool, skip func(name string) bool, link func(src, dst string) error,
+) ([]Linked, error) {
 	entries, err := os.ReadDir(src)
 	if err != nil {
 		return nil, err
 	}
+
 	if !dryRun {
-		if err := os.MkdirAll(dstDir, 0o755); err != nil {
+		if err := os.MkdirAll(dstDir, dirPerm); err != nil {
 			return nil, err
 		}
 	}
+
 	var done []Linked
+
 	for _, e := range entries {
 		name := e.Name()
 		if SkipTop(skipReadme, name) || (skip != nil && skip(name)) {
 			continue
 		}
+
 		srcPath := filepath.Join(src, name)
+
 		dstPath := filepath.Join(dstDir, name)
 		if err := link(srcPath, dstPath); err != nil {
 			return done, err
 		}
+
 		done = append(done, Linked{Name: name, Src: srcPath, Dst: dstPath})
 	}
+
 	return done, nil
 }

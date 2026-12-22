@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+
+staged_go_files=$(git diff --cached --name-only --diff-filter=ACMR -- '*.go')
+if [ -z "$staged_go_files" ]; then
+    exit 0
+fi
+
+patch=$(mktemp)
+trap 'rm -f "$patch"' EXIT
+
+git diff --cached --name-only --diff-filter=ACMR -z -- '*.go' | xargs -0 golangci-lint fmt --diff
+
+git diff --cached --unified=0 -- '*.go' > "$patch"
+golangci-lint run --new-from-patch="$patch"

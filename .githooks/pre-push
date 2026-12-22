@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+
+base=$(git merge-base HEAD origin/main)
+
+changed_go_files=$(git diff --name-only --diff-filter=ACMR "$base" HEAD -- '*.go')
+if [ -n "$changed_go_files" ]; then
+    git diff --name-only --diff-filter=ACMR -z "$base" HEAD -- '*.go' | xargs -0 golangci-lint fmt --diff
+fi
+
+golangci-lint run --new-from-rev="$base"
+go vet ./...
+go test ./...
+go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...

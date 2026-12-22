@@ -3,7 +3,7 @@ package render
 import (
 	"strings"
 
-	"claude-harness/tools/internal/lockfile"
+	"github.com/alexeyshishin/as-skill/tools/internal/lockfile"
 )
 
 func MDCStub(stem, rel, body string, mode lockfile.Mode) []byte {
@@ -12,5 +12,6 @@ func MDCStub(stem, rel, body string, mode lockfile.Mode) []byte {
 	} else if !strings.HasSuffix(body, "\n") {
 		body += "\n"
 	}
+
 	return []byte("---\ndescription: " + stem + " rule\nalwaysApply: true\n---\n" + body)
 }

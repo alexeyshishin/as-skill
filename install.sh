@@ -15,7 +15,7 @@ else
 fi
 
 if [ ! -d domains ]; then
-    echo "install.sh: запустите из корня claude-harness (не нашёл domains/ здесь)" >&2
+    echo "install.sh: запустите из корня as-skill (не нашёл domains/ здесь)" >&2
     return 1 2>/dev/null || exit 1
 fi
 

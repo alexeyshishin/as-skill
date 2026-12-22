@@ -4,8 +4,7 @@
 name: obsidian
 description: Obsidian PARA vault: ingest, triage, refactor.
 
-requires_env:
-  - OBSIDIAN_VAULT
+requires_env: []
 
 targets:
   rules:  ${CLAUDE_HOME}/rules

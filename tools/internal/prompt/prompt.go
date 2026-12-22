@@ -28,9 +28,11 @@ func (o Option) Plain() string {
 	if o.Hint != "" {
 		s += " — " + o.Hint
 	}
+
 	if o.Tag != "" {
 		s += " [" + o.Tag + "]"
 	}
+
 	return s
 }
 
@@ -52,16 +54,23 @@ var ErrAborted = errors.New("aborted")
 
 var ErrBack = errors.New("back")
 
-var (
-	isTerminal = func(fd uintptr) bool {
-		return isatty.IsTerminal(fd) || isatty.IsCygwinTerminal(fd)
-	}
-	getenv = os.Getenv
-)
+type terminalEnv struct {
+	isTerminal func(fd uintptr) bool
+	getenv     func(string) string
+}
+
+func isTTY(fd uintptr) bool {
+	return isatty.IsTerminal(fd) || isatty.IsCygwinTerminal(fd)
+}
 
 func IsInteractive() bool {
-	if getenv("CI") != "" || getenv("TERM") == "dumb" {
+	return interactive(terminalEnv{isTerminal: isTTY, getenv: os.Getenv})
+}
+
+func interactive(e terminalEnv) bool {
+	if e.getenv("CI") != "" || e.getenv("TERM") == "dumb" {
 		return false
 	}
-	return isTerminal(os.Stdin.Fd()) && isTerminal(os.Stderr.Fd())
+
+	return e.isTerminal(os.Stdin.Fd()) && e.isTerminal(os.Stderr.Fd())
 }

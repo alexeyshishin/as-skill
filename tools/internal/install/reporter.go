@@ -3,7 +3,7 @@ package install
 import (
 	"io"
 
-	"claude-harness/tools/internal/iostreams"
+	"github.com/alexeyshishin/as-skill/tools/internal/iostreams"
 )
 
 type Reporter struct {

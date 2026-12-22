@@ -1,9 +1,9 @@
 package tui
 
 import (
-	"claude-harness/tools/internal/prompt"
-
 	"github.com/charmbracelet/lipgloss"
+
+	"github.com/alexeyshishin/as-skill/tools/internal/prompt"
 )
 
 type theme struct {
@@ -16,6 +16,7 @@ func newTheme(r *lipgloss.Renderer) theme {
 		return lipgloss.AdaptiveColor{Dark: dark, Light: light}
 	}
 	fg := func(c lipgloss.TerminalColor) lipgloss.Style { return r.NewStyle().Foreground(c) }
+
 	return theme{
 		accent: fg(ad("#E08F62", "#B85A2B")),
 		text:   r.NewStyle(),
@@ -30,12 +31,14 @@ func newTheme(r *lipgloss.Renderer) theme {
 	}
 }
 
-func (t theme) tone(tn prompt.Tone) lipgloss.Style {
+func (t *theme) tone(tn prompt.Tone) lipgloss.Style {
 	switch tn {
 	case prompt.ToneGood:
 		return t.good
 	case prompt.ToneWarn:
 		return t.warn
+	case prompt.ToneNone:
 	}
+
 	return t.dim
 }

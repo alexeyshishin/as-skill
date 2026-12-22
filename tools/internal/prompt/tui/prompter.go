@@ -1,8 +1,6 @@
 package tui
 
 import (
-	"claude-harness/tools/internal/prompt"
-
 	"errors"
 	"io"
 	"os"
@@ -12,6 +10,8 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+
+	"github.com/alexeyshishin/as-skill/tools/internal/prompt"
 )
 
 const maxListRows = 10
@@ -77,6 +77,7 @@ func (p *tuiPrompter) writer() io.Writer {
 	if p.out != nil {
 		return p.out
 	}
+
 	return os.Stderr
 }
 
@@ -84,17 +85,22 @@ func (p *tuiPrompter) start() {
 	if p.prog != nil {
 		return
 	}
+
 	m := &app{th: newTheme(lipgloss.NewRenderer(p.writer()))}
+
 	opts := []tea.ProgramOption{tea.WithOutput(p.writer()), tea.WithAltScreen()}
 	if p.in != nil {
 		opts = append(opts, tea.WithInput(p.in))
 	}
+
 	prog := tea.NewProgram(m, opts...)
 	exited := make(chan struct{})
+
 	p.prog, p.exited, p.runErr = prog, exited, nil
 	go func() {
 		_, err := prog.Run()
 		p.runErr = err
+
 		close(exited)
 	}()
 }
@@ -103,10 +109,12 @@ func (p *tuiPrompter) Close() error {
 	if p.prog == nil {
 		return nil
 	}
+
 	p.prog.Quit()
 	<-p.exited
 	p.prog = nil
 	p.crumbs = nil
+
 	return nil
 }
 
@@ -114,6 +122,7 @@ func (p *tuiPrompter) truncate(id string) {
 	for i, c := range p.crumbs {
 		if c.id == id {
 			p.crumbs = p.crumbs[:i]
+
 			return
 		}
 	}
@@ -122,8 +131,10 @@ func (p *tuiPrompter) truncate(id string) {
 func (p *tuiPrompter) ask(s *screen) (result, error) {
 	p.start()
 	p.truncate(s.id)
+
 	reply := make(chan result, 1)
 	p.prog.Send(showMsg{s: s, crumbs: append([]crumb(nil), p.crumbs...), reply: reply})
+
 	var r result
 	select {
 	case r = <-reply:
@@ -134,15 +145,18 @@ func (p *tuiPrompter) ask(s *screen) (result, error) {
 			if p.runErr != nil && !errors.Is(p.runErr, tea.ErrProgramKilled) {
 				return result{}, p.runErr
 			}
+
 			return result{}, prompt.ErrAborted
 		}
 	}
+
 	switch {
 	case r.back:
 		return r, prompt.ErrBack
 	case r.abort:
 		return r, prompt.ErrAborted
 	}
+
 	return r, nil
 }
 
@@ -150,10 +164,12 @@ func (p *tuiPrompter) record(id, value string) {
 	if value == "" || strings.Contains(id, ":") {
 		return
 	}
+
 	switch id {
 	case "confirm", "customize", "overwrite":
 		return
 	}
+
 	p.crumbs = append(p.crumbs, crumb{id: id, label: id, value: value})
 }
 
@@ -164,20 +180,29 @@ func newInput(def string) textinput.Model {
 	ti.SetValue(def)
 	ti.CursorEnd()
 	ti.Focus()
+
 	return ti
 }
 
 func (p *tuiPrompter) Input(id, title, def string, validate func(string) error) (string, error) {
-	s := &screen{kind: kindInput, id: id, title: title, vInput: validate, complete: id == "project", msel: -1, input: newInput(def)}
+	s := &screen{
+		kind: kindInput, id: id, title: title, vInput: validate,
+		complete: id == "project", msel: -1, input: newInput(def),
+	}
+
 	r, err := p.ask(s)
 	if err != nil {
 		return "", err
 	}
+
 	p.record(id, shortHome(r.text))
+
 	return r.text, nil
 }
 
-func (p *tuiPrompter) MultiSelect(id, title string, opts []prompt.Option, validate func([]string) error) ([]string, error) {
+func (p *tuiPrompter) MultiSelect(
+	id, title string, opts []prompt.Option, validate func([]string) error,
+) ([]string, error) {
 	return p.multi(id, title, opts, validate, false)
 }
 
@@ -185,19 +210,27 @@ func (p *tuiPrompter) MultiSelectOptional(id, title string, opts []prompt.Option
 	return p.multi(id, title, opts, nil, true)
 }
 
-func (p *tuiPrompter) multi(id, title string, opts []prompt.Option, validate func([]string) error, optional bool) ([]string, error) {
-	s := &screen{kind: kindMulti, id: id, title: title, opts: opts, vMulti: validate, pre: optional, checked: make([]bool, len(opts))}
+func (p *tuiPrompter) multi(
+	id, title string, opts []prompt.Option, validate func([]string) error, optional bool,
+) ([]string, error) {
+	s := &screen{
+		kind: kindMulti, id: id, title: title, opts: opts, vMulti: validate,
+		pre: optional, checked: make([]bool, len(opts)),
+	}
 	for i, o := range opts {
 		s.checked[i] = o.Selected
 		if o.Selected {
 			s.pre = true
 		}
 	}
+
 	r, err := p.ask(s)
 	if err != nil {
 		return nil, err
 	}
+
 	p.record(id, labelsOf(opts, r.values))
+
 	return r.values, nil
 }
 
@@ -206,39 +239,51 @@ func (p *tuiPrompter) Select(id, title string, opts []prompt.Option, def string)
 	for i, o := range opts {
 		if o.Value == def {
 			s.cursor = i
+
 			break
 		}
 	}
+
 	r, err := p.ask(s)
 	if err != nil {
 		return "", err
 	}
+
 	p.record(id, labelsOf(opts, r.values))
+
 	return r.values[0], nil
 }
 
 func (p *tuiPrompter) Confirm(id, title, desc string, def bool) (bool, error) {
-	s := &screen{kind: kindConfirm, id: id, title: title, desc: desc, opts: []prompt.Option{{Value: "yes", Label: "Yes"}, {Value: "no", Label: "No"}}}
+	s := &screen{
+		kind: kindConfirm, id: id, title: title, desc: desc,
+		opts: []prompt.Option{{Value: "yes", Label: "Yes"}, {Value: "no", Label: "No"}},
+	}
 	if !def {
 		s.cursor = 1
 	}
+
 	r, err := p.ask(s)
 	if err != nil {
 		return false, err
 	}
+
 	return r.yes, nil
 }
 
 func labelsOf(opts []prompt.Option, values []string) string {
 	var out []string
+
 	for _, v := range values {
 		for _, o := range opts {
 			if o.Value == v {
 				out = append(out, o.Label)
+
 				break
 			}
 		}
 	}
+
 	return strings.Join(out, ", ")
 }
 
@@ -247,11 +292,14 @@ func shortHome(path string) string {
 	if err != nil || home == "" {
 		return path
 	}
+
 	if path == home {
 		return "~"
 	}
-	if rest, ok := strings.CutPrefix(path, home+string(os.PathSeparator)); ok {
-		return "~" + string(os.PathSeparator) + rest
+
+	if strings.HasPrefix(path, home+string(os.PathSeparator)) {
+		return "~" + path[len(home):]
 	}
+
 	return path
 }
