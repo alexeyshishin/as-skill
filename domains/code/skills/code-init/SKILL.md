@@ -196,15 +196,15 @@ names verbatim. Order sections as below.
 
 | Роль | Модель | Почему |
 |------|--------|--------|
-| code-planner | `claude-opus-4-8` | проектирование — самый дорогой по качеству этап |
-| code-skeptic | `claude-opus-4-8` | adversarial-разбор, нужен сильный ризонинг |
-| backend / frontend / devops (исполнители) | `claude-sonnet-5` | пишут по готовому плану — скорость и цена |
-| code-reviewer | `claude-opus-4-8` | ловит тонкие баги в дифе |
-| code-debugger | `claude-opus-4-8` | root-cause-анализ — сложное рассуждение |
-| скилл-оркестратор (роутинг, merge) | `claude-sonnet-5` | координация без глубокого ризонинга |
+| code-planner | `claude-opus-5-5` | проектирование — самый дорогой по качеству этап |
+| code-skeptic | `claude-opus-5-5` | adversarial-разбор, нужен сильный ризонинг |
+| backend / frontend / devops (исполнители) | `claude-sonnet-5-5` | пишут по готовому плану — скорость и цена |
+| code-reviewer | `claude-opus-5-5` | ловит тонкие баги в дифе |
+| code-debugger | `claude-opus-5-5` | root-cause-анализ — сложное рассуждение |
+| скилл-оркестратор (роутинг, merge) | `claude-sonnet-5-5` | координация без глубокого ризонинга |
 
 Правь это под бюджет: если дорого — переводи ревью/дебаг на Sonnet; тривиальная механика
-(слагификация, мелкие правки) спокойно живёт на `claude-haiku-4-5`.
+(слагификация, мелкие правки) спокойно живёт на `claude-haiku-5-5`.
 
 ## Поиск по коду
 
@@ -237,7 +237,7 @@ names verbatim. Order sections as below.
   describe the installed `code` dev-loop harness — include them when
   the `code-plan` skill (or the `code` domain) is present in the target project; drop
   all four if the project doesn't use the code harness. Keep the model ids exact
-  (`claude-opus-4-8`, `claude-sonnet-5`, `claude-haiku-4-5`).
+  (`claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`).
 - **Рабочий цикл**, **Memory Bank**, **Модели** go in verbatim, except the `test-gate`
   sentence in **Рабочий цикл**: keep it only if the hook is registered (already, or by
   Step 4); hook missing or user declined → drop it, the gate would be a false promise.
