@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -262,7 +263,7 @@ func rowLabel(r doctor.Row) string {
 		return sanitize(fmt.Sprintf("%s/%s/%s", e.Domain, e.Kind, e.Name))
 	}
 
-	return sanitize(r.Skill + filepath.Base(r.Path))
+	return sanitize(cmp.Or(r.Skill, filepath.Base(r.Path)))
 }
 
 func checkComparable(r doctor.Row) error {

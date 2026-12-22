@@ -52,7 +52,7 @@ as-skill remove code -p <path> -y                    # снять
 
 ### `doctor --tui`
 
-Нужен терминал (stdin и stderr, без `CI`, `TERM` не `dumb`). Строка на каждую запись lockfile плюс строки UNTRACKED и DUPLICATE-SKILL. Запись показывает худший статус: MISSING > BROKEN > SOURCE-GONE > DRIFTED > STALE > CANNOT-VERIFY > OK. Находки UNVERIFIED, HOOKS-TRUST и lint перечислены под таблицей. При выходе печатается обычный отчёт с тем же кодом выхода, что у `doctor`.
+Нужен терминал (stdin и stderr, без `CI`, `TERM` не `dumb`). Строка на каждую запись lockfile плюс строки UNTRACKED и DUPLICATE-SKILL. Запись показывает худший статус: MISSING > BROKEN > SOURCE-GONE > DRIFTED > STALE > CANNOT-VERIFY > OK. Находки UNVERIFIED, HOOKS-TRUST и lint перечислены под таблицей. При выходе печатается только строка сводки `doctor: N checks, …`, код выхода тот же, что у `doctor`.
 
 | Клавиша | Что делает |
 |---------|------------|

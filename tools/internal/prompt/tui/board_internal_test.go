@@ -199,3 +199,36 @@ func TestPageQuestionDefaultsToNo(t *testing.T) {
 		}
 	}
 }
+
+func TestConfirmPageDropsKeysTypedBeforeIt(t *testing.T) {
+	t.Parallel()
+
+	for name, tc := range map[string]struct {
+		ask      string
+		answered bool
+	}{
+		"confirm":  {"Refresh this row?", false},
+		"readonly": {"", true},
+	} {
+		a := boardApp(120, 30, 1)
+		press(a, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("r")})
+
+		if _, ok := a.outcome(); !ok {
+			t.Fatalf("%s: r did not leave the board", name)
+		}
+
+		key := "y"
+		if tc.ask == "" {
+			key = "q"
+		}
+
+		press(a, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(key)})
+
+		reply := make(chan result, 1)
+		press(a, showMsg{s: &screen{kind: kindPage, id: "p", page: &page{Page: prompt.Page{Ask: tc.ask}}}, reply: reply})
+
+		if got := len(reply) == 1; got != tc.answered {
+			t.Errorf("%s: answered by a queued key = %v, want %v", name, got, tc.answered)
+		}
+	}
+}

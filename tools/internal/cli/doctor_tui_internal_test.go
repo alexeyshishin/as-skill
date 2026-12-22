@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/alexeyshishin/as-skill/tools/internal/fsys"
+	"github.com/alexeyshishin/as-skill/tools/internal/install"
 	"github.com/alexeyshishin/as-skill/tools/internal/lockfile"
 	"github.com/alexeyshishin/as-skill/tools/internal/prompt"
 )
@@ -677,6 +678,8 @@ func TestDoctorTUIRenderMatrix(t *testing.T) {
 				e.editLock(func(x *lockfile.Entry) { x.RenderMode = "" })
 			}
 
+			e.unchangedSinceAdd()
+
 			writeFile(t, e.src("alpha/agents/alpha-agent.md"), "---\nname: alpha-agent\ndescription: changed\n---\nfresh body\n")
 			writeFile(t, e.src("alpha/rules/alpha-rule.md"), "# fresh rule\n")
 
@@ -695,6 +698,25 @@ func TestDoctorTUIRenderMatrix(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func (e env) unchangedSinceAdd() {
+	e.t.Helper()
+
+	lock := e.lock()
+	in := &install.Installer{HarnessRoot: e.h, ProjectRoot: e.p, Lock: lock}
+
+	for i := range lock.Entries {
+		x := lock.Entries[i]
+		if x.Mode != lockfile.ModeRender && x.Mode != lockfile.ModeCopy {
+			continue
+		}
+
+		changes, err := in.Changes(x)
+		if err != nil || len(changes) != 0 {
+			e.t.Errorf("%s right after add: %d changes, %v", x.Path, len(changes), err)
+		}
 	}
 }
 
@@ -799,6 +821,10 @@ func TestDoctorTUIDedupeNamedCopy(t *testing.T) {
 	f, _, _ := browse(t, e.h, e.p, press{key: "f", on: skillDup("alpha-one")})
 
 	unchanged(t, e.p, before)
+
+	if strings.Contains(f.shown(), "alpha-one.:") || strings.Contains(f.shown(), "duplicate alpha-one.") {
+		t.Errorf("stray dot after the skill name:\n%s\n%s", f.shown(), f.last())
+	}
 
 	for _, want := range []string{
 		"local edits will be lost", "delete .agents/skills/alpha-one/SKILL.md", "kept: .claude/skills/alpha-one",

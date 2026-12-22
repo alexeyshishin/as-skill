@@ -28,6 +28,10 @@ func (a *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.cur, a.crumbs, a.reply = m.s, m.crumbs, m.reply
 		a.fit()
 
+		if m.s.kind == kindPage && m.s.page.Ask != "" {
+			a.pending = nil
+		}
+
 		cmd := a.drain()
 
 		return a, cmd

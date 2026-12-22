@@ -51,7 +51,7 @@ as-skill remove code -p <path> -y                    # remove
 
 ### `doctor --tui`
 
-Needs a terminal (stdin and stderr, no `CI`, `TERM` other than `dumb`). One row per lockfile record, plus UNTRACKED and DUPLICATE-SKILL rows. A record shows its worst status: MISSING > BROKEN > SOURCE-GONE > DRIFTED > STALE > CANNOT-VERIFY > OK. UNVERIFIED, HOOKS-TRUST and lint findings are listed under the table. On quit the plain report prints, with the same exit code as `doctor`.
+Needs a terminal (stdin and stderr, no `CI`, `TERM` other than `dumb`). One row per lockfile record, plus UNTRACKED and DUPLICATE-SKILL rows. A record shows its worst status: MISSING > BROKEN > SOURCE-GONE > DRIFTED > STALE > CANNOT-VERIFY > OK. UNVERIFIED, HOOKS-TRUST and lint findings are listed under the table. On quit only the `doctor: N checks, …` summary line prints, with the same exit code as `doctor`.
 
 | Key | What it does |
 |-----|--------------|
