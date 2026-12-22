@@ -14,7 +14,6 @@ A repository of templates for agents, skills, rules and hooks for AI coding agen
 
 - [Domains](#domains)
 - [Repository structure](#repository-structure)
-- [Hooks](#hooks)
 - [Installation (the `as-skill` CLI)](#installation-the-as-skill-cli)
 - [Platforms](#platforms)
 - [Contributing and security](#contributing-and-security)
@@ -71,21 +70,6 @@ as-skill/
 └── README.md
 ```
 
-## Hooks
-
-Hooks live in `domains/<domain>/hooks/` and are copied by the installer into the project's `.claude/hooks/` (for `-a codex|cursor` — into `.codex/hooks/` and `.cursor/hooks/`, registered via `as-skill hooks enable`; opencode has no hooks). They are registered in `.claude/settings.json` by the `/code-init` skill or by the `hooks` step of the `as-skill add` dialog (opt-in: you select them explicitly, none by default, `-y` registers no hooks; each hook declares its own event and matcher in the `# register:` header). `as-skill remove` removes the registrations automatically.
-
-
-| Hook                 | Domain | Event        | What it does                                                                                                                                  |
-| -------------------- | ------ | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `test-gate`          | `code` | Stop         | Blocks finishing the task if code files were edited but no tests were run during the session (fail-open, at most 2 blocks per commit).        |
-| `prettier-format`    | `code` | PostToolUse  | Runs prettier once the test-gate condition is met; a no-op without a prettier config.                                                         |
-| `memory-bank-load`   | `core` | SessionStart | Loads `.memory-bank/index.md` (up to 16 KB) and the list of the other Memory Bank files into the context.                                     |
-| `memory-bank-logger` | `core` | SessionEnd   | A background `claude -p` reads the session transcript and updates `.memory-bank/` through the `memory-bank` skill (skips short sessions).     |
-
-
-For more details see `domains/code/hooks/README.md` and `domains/core/hooks/README.md`.
-
 ## Installation (the `as-skill` CLI)
 
 From the repository root (needs Go ≥ 1.25, on macOS `brew install go`; the first build downloads dependencies from the Go module proxy once, so a network connection is required):
@@ -109,18 +93,17 @@ A dialog opens: project → preset or domains → platforms → mode → confirm
 `-a claude|codex|cursor|opencode[,…]|all` (by default autodetected from existing platform directories, otherwise `claude`). The matrix is the output of `as-skill list platforms`:
 
 
-| Platform | skills                  | agents                      | rules                                | hooks                                         | Status                                                                                       |
-| -------- | ----------------------- | --------------------------- | ------------------------------------ | --------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| claude   | `.claude/skills` (link) | `.claude/agents` (link)     | `.claude/rules` (link)               | `.claude/hooks` -> `.claude/settings.json`    | verified 2026-10-27                                                                          |
-| codex    | `.agents/skills` (link) | `.codex/agents` (render)    | `.agents/rules` + a block in `AGENTS.md` | `.codex/hooks` -> `.codex/hooks.json`     | verified 2026-11-17                                                                          |
-| cursor   | `.agents/skills` (link) | `.cursor/agents` (render)   | `.cursor/rules` (render, `.mdc`)     | `.cursor/hooks` -> `.cursor/hooks.json`       | not verified — based on vendor documentation as of 2026-10-27, the real CLI was not run      |
-| opencode | `.agents/skills` (link) | `.opencode/agents` (render) | `.agents/rules` + a block in `AGENTS.md` | not supported                             | not verified — based on vendor documentation as of 2026-10-27, the real CLI was not run      |
+| Platform | skills                  | agents                      | rules                                | Status                                                                                       |
+| -------- | ----------------------- | --------------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------- |
+| claude   | `.claude/skills` (link) | `.claude/agents` (link)     | `.claude/rules` (link)               | verified 2026-10-27                                                                          |
+| codex    | `.agents/skills` (link) | `.codex/agents` (render)    | `.agents/rules` + a block in `AGENTS.md` | verified 2026-11-17                                                                          |
+| cursor   | `.agents/skills` (link) | `.cursor/agents` (render)   | `.cursor/rules` (render, `.mdc`)     | not verified — based on vendor documentation as of 2026-10-27, the real CLI was not run      |
+| opencode | `.agents/skills` (link) | `.opencode/agents` (render) | `.agents/rules` + a block in `AGENTS.md` | not verified — based on vendor documentation as of 2026-10-27, the real CLI was not run      |
 
 
 - **link vs render.** Skills and rules for claude are symlinks (or copies with `--copy`). Agents on non-claude platforms are generated in the native format: edits to the body are picked up immediately, edits to the frontmatter require a reinstall (`as-skill doctor` will show STALE).
 - **Duplicate skills.** claude+codex together: skills are visible from two directories. Cursor and opencode read both `.claude/skills` and `.agents/skills`, so they see skills twice; `doctor` warns with DUPLICATE-SKILL.
 - **Invocation:** `/code-plan` — Claude and Cursor, `$code-plan` — Codex. In OpenCode the agent picks up a skill by its description; `/` invocation is not described in its documentation.
-- **Hooks.** Codex: after `hooks enable`, confirm the hooks via `/hooks` (trust). Cursor: `stop` cannot block, so `followup_message` is used, at most 2 times. opencode: hooks are not supported. It is worth adding session directories (`.claude/sessions` and the like) to `.gitignore`.
 - **Guard for link installs.** Symlink entries point to this copy of the repository: add `/.agents /.codex /.cursor /.opencode` (one per line) to the target project's `.gitignore`, or install with `--copy`.
 - **Lockfile.** `as-skill` records what it installed in `<project>/.as-skill/lock.json` (any platform; an old `.claude/skills-lock.json` moves there on the next `add`/`remove`). It holds absolute paths — add `/.as-skill` to `.gitignore`. `remove` deletes the lockfile with its last entry, along with any directories it leaves empty.
 - **Known issue:** `doctor` shows DRIFTED after a `--copy` install of two or more domains.
