@@ -68,7 +68,7 @@ func TestDialogGuardSwitchToCopy(t *testing.T) {
 		vals = append(vals, o.Value)
 	}
 
-	if !reflect.DeepEqual(vals, []string{"drop", "copy", "abort"}) || fp.selDef["guard:cursor"] != "drop" {
+	if !reflect.DeepEqual(vals, []string{"ignore", "drop", "copy", "abort"}) || fp.selDef["guard:cursor"] != "ignore" {
 		t.Fatalf("options %v default %q", vals, fp.selDef["guard:cursor"])
 	}
 
@@ -87,7 +87,7 @@ func TestDialogGuardSwitchToCopy(t *testing.T) {
 	}
 }
 
-func TestDialogGuardDefaultsToDropWithSeveralPlatforms(t *testing.T) {
+func TestDialogGuardDefaultsToIgnoreWithSeveralPlatforms(t *testing.T) {
 	t.Parallel()
 	h := realHarness(t)
 	p := gitProject(t, ".cursor")
@@ -100,16 +100,16 @@ func TestDialogGuardDefaultsToDropWithSeveralPlatforms(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if fp.selDef["guard:cursor"] != "drop" {
-		t.Errorf("default %q, want drop", fp.selDef["guard:cursor"])
+	if fp.selDef["guard:cursor"] != "ignore" {
+		t.Errorf("default %q, want ignore", fp.selDef["guard:cursor"])
 	}
 
-	if got := fp.history["guard:cursor"]; len(got) != 1 || !reflect.DeepEqual(got[0], []string{"drop"}) {
-		t.Errorf("preselected %v, want [[drop]]", got)
+	if got := fp.history["guard:cursor"]; len(got) != 1 || !reflect.DeepEqual(got[0], []string{"ignore"}) {
+		t.Errorf("preselected %v, want [[ignore]]", got)
 	}
 }
 
-func TestDialogGuardDefaultsToCopyForOnlyPlatform(t *testing.T) {
+func TestDialogGuardDefaultsToIgnoreForOnlyPlatform(t *testing.T) {
 	t.Parallel()
 	h := realHarness(t)
 	p := gitProject(t, ".cursor")
@@ -122,15 +122,15 @@ func TestDialogGuardDefaultsToCopyForOnlyPlatform(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if fp.selDef["guard:cursor"] != "copy" {
-		t.Errorf("default %q, want copy", fp.selDef["guard:cursor"])
+	if fp.selDef["guard:cursor"] != "ignore" {
+		t.Errorf("default %q, want ignore", fp.selDef["guard:cursor"])
 	}
 
-	if got := fp.history["guard:cursor"]; len(got) != 1 || !reflect.DeepEqual(got[0], []string{"copy"}) {
-		t.Errorf("preselected %v, want [[copy]]", got)
+	if got := fp.history["guard:cursor"]; len(got) != 1 || !reflect.DeepEqual(got[0], []string{"ignore"}) {
+		t.Errorf("preselected %v, want [[ignore]]", got)
 	}
 
-	if vals := guardValues(fp, "guard:cursor"); !reflect.DeepEqual(vals, []string{"drop", "copy", "abort"}) {
+	if vals := guardValues(fp, "guard:cursor"); !reflect.DeepEqual(vals, []string{"ignore", "drop", "copy", "abort"}) {
 		t.Errorf("options %v", vals)
 	}
 }
@@ -156,7 +156,7 @@ func TestDialogGuardCopyLabelNamesAllPlatforms(t *testing.T) {
 	}
 }
 
-func TestDialogGuardPreviousChoiceBeatsDropDefaultAfterBack(t *testing.T) {
+func TestDialogGuardPreviousChoiceBeatsDefaultAfterBack(t *testing.T) {
 	t.Parallel()
 	h := realHarness(t)
 	p := gitProject(t, ".cursor")
@@ -170,8 +170,8 @@ func TestDialogGuardPreviousChoiceBeatsDropDefaultAfterBack(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := fp.history["guard:cursor"]; len(got) != 2 || !reflect.DeepEqual(got[0], []string{"drop"}) || !reflect.DeepEqual(got[1], []string{"copy"}) {
-		t.Fatalf("preselection per ask %v, want [[drop] [copy]]", got)
+	if got := fp.history["guard:cursor"]; len(got) != 2 || !reflect.DeepEqual(got[0], []string{"ignore"}) || !reflect.DeepEqual(got[1], []string{"copy"}) {
+		t.Fatalf("preselection per ask %v, want [[ignore] [copy]]", got)
 	}
 
 	if fp.selDef["guard:cursor"] != "copy" {

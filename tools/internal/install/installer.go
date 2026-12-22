@@ -23,6 +23,7 @@ type Installer struct {
 
 	ExcludeSkills map[string]bool
 	Overwrite     map[string]bool
+	WillIgnore    map[string]bool
 
 	removed []string
 }

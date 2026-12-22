@@ -169,6 +169,8 @@ type fakePrompt struct {
 	confDef  map[string]bool
 	selDef   map[string]string
 	titles   map[string]string
+	toggles  []prompt.Toggle
+	flip     []any
 }
 
 func (f *fakePrompt) answer(id string) any {
@@ -250,6 +252,24 @@ func (f *fakePrompt) Confirm(id, title, desc string, def bool) (bool, error) {
 	}
 
 	return a.(bool), nil
+}
+
+func (f *fakePrompt) ConfirmToggle(id, title, desc string, t prompt.Toggle) (prompt.Answer, error) {
+	f.toggles = append(f.toggles, t)
+
+	on := t.On
+
+	if len(f.flip) > 0 {
+		if v, set := f.flip[0].(bool); set {
+			on = v
+		}
+
+		f.flip = f.flip[1:]
+	}
+
+	ok, err := f.Confirm(id, title, desc, true)
+
+	return prompt.Answer{Yes: ok, On: on}, err
 }
 
 func (f *fakePrompt) wantAsked(want ...string) {

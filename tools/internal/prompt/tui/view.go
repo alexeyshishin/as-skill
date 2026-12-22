@@ -32,6 +32,7 @@ const (
 	leadCols   = 2
 	markCols   = 2
 	tagPad     = 2
+	clipExtra  = 2
 	hintSep    = "  "
 	crumbSep   = "   "
 	inputPad   = 4
@@ -254,7 +255,12 @@ func (a *app) hints() [][2]string {
 	case kindMulti:
 		return [][2]string{move, {"space", "toggle"}, {"a", "all"}, {"enter", "confirm"}, back, {"q", "quit"}}
 	case kindConfirm:
-		return [][2]string{{"y", "yes"}, {"n", "no"}, {"enter", "confirm"}, back, {"q", "quit"}}
+		h := [][2]string{{"y", "yes"}, {"n", "no"}}
+		if s.toggle != nil {
+			h = append(h, [2]string{"space", ".gitignore"})
+		}
+
+		return append(h, [2]string{"enter", "confirm"}, back, [2]string{"q", "quit"})
 	case kindSelect:
 	}
 
@@ -304,24 +310,10 @@ func (a *app) crumbLines(w int) []string {
 }
 
 func (a *app) render() string {
-	th := a.th
 	w := a.width()
-	lines := []string{"", margin + th.bold.Render("as-skill")}
-	lines = append(lines, a.crumbLines(w)...)
-
-	lines = append(lines, margin+th.rule.Render(strings.Repeat("─", max(w-marginCols, 0))), "")
-
 	s := a.cur
-	if s != nil {
-		lines = append(lines, margin+th.dim.Render(lowerFirst(s.title)), "")
-		lines = append(lines, a.descLines()...)
 
-		lines = append(lines, a.body()...)
-		if s.err != "" {
-			lines = append(lines, margin+th.bad.Render("✗ "+s.err))
-		}
-	}
-
+	lines := a.screenLines()
 	for i, l := range lines {
 		lines[i] = ansi.Truncate(l, w, "")
 	}
@@ -344,6 +336,51 @@ func (a *app) render() string {
 	return strings.Join(append(fitted, foot), "\n")
 }
 
+func (a *app) header(crumbs []string) []string {
+	th := a.th
+	lines := append([]string{"", margin + th.bold.Render("as-skill")}, crumbs...)
+
+	return append(lines, margin+th.rule.Render(strings.Repeat("─", max(a.width()-marginCols, 0))), "")
+}
+
+func (a *app) screenLines() []string {
+	th := a.th
+	lines := a.header(a.crumbLines(a.width()))
+
+	s := a.cur
+	if s == nil {
+		return lines
+	}
+
+	title := []string{margin + th.dim.Render(lowerFirst(s.title)), ""}
+	desc := a.descLines()
+
+	body := a.body()
+	if s.err != "" {
+		body = append(body, margin+th.bad.Render("✗ "+s.err))
+	}
+
+	over := func() int { return len(lines) + len(title) + len(desc) + len(body) - (a.h - 1) }
+
+	if s.kind == kindConfirm && a.h > 0 && over() > 0 {
+		lines = a.header(nil)
+		desc = a.clipLines(desc, over())
+	}
+
+	return append(append(append(lines, title...), desc...), body...)
+}
+
+func (a *app) clipLines(desc []string, over int) []string {
+	if over <= 0 || len(desc) == 0 {
+		return desc
+	}
+
+	keep := max(len(desc)-over-clipExtra, 0)
+	more := "… " + strconv.Itoa(len(desc)-1-keep) + " more lines, enlarge the terminal"
+
+	return append(desc[:keep:keep], margin+a.th.warn.Render(more), "")
+}
+
 func fitLines(lines []string, h int) []string {
 	limit := h - 1
 	if len(lines) > limit {
@@ -363,7 +400,28 @@ func (a *app) body() []string {
 		return a.inputBody()
 	}
 
+	if s.toggle != nil {
+		return append(a.toggleBody(), a.optionBody()...)
+	}
+
 	return a.optionBody()
+}
+
+func (a *app) toggleBody() []string {
+	t := a.cur.toggle
+	th := &a.th
+
+	mark, markSt, lineSt := "○", th.dim, th.dim
+	if t.On {
+		mark, markSt, lineSt = "●", th.accent, th.good
+	}
+
+	out := []string{a.row(false, mark, markSt, t.Label, "", "", prompt.ToneNone, maxLabel)}
+	for _, l := range t.Lines {
+		out = append(out, margin+strings.Repeat(" ", leadCols+markCols)+lineSt.Render(l))
+	}
+
+	return append(out, "")
 }
 
 func (a *app) inputBody() []string {

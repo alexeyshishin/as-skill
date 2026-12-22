@@ -215,7 +215,7 @@ func (in *Installer) setEntryPlatforms(e *lockfile.Entry, plats []string) {
 type gitCache map[string]bool
 
 func (in *Installer) unignored(c gitCache, root string) bool {
-	if in.Mode != lockfile.ModeLink || !platform.IsLinkRoot(root) {
+	if in.Mode != lockfile.ModeLink || !platform.IsLinkRoot(root) || in.WillIgnore[root] {
 		return false
 	}
 
@@ -245,15 +245,15 @@ func (in *Installer) guard(c gitCache, dst string) error {
 	return nil
 }
 
-func GitIgnored(project, root string) bool {
-	if _, err := exec.LookPath("git"); err != nil {
-		return true
-	}
-
+func inWorkTree(project string) bool {
 	probe := exec.CommandContext(context.Background(), "git", "rev-parse", "--is-inside-work-tree")
-
 	probe.Dir = project
-	if err := probe.Run(); err != nil {
+
+	return probe.Run() == nil
+}
+
+func GitIgnored(project, root string) bool {
+	if !inWorkTree(project) {
 		return true
 	}
 

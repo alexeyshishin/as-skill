@@ -53,6 +53,10 @@ func planAdd(opts addOpts, d Deps, dlg bool) (*addPlan, error) {
 func executeAdd(opts addOpts, pl *addPlan, ios *iostreams.IOStreams) error {
 	in := pl.newInstaller(opts, ios)
 
+	if err := writeIgnores(opts, pl, ios); err != nil {
+		return err
+	}
+
 	if err := guardLinkRoots(pl, in); err != nil {
 		return err
 	}

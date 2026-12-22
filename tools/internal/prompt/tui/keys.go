@@ -13,7 +13,7 @@ func (a *app) key(k tea.KeyMsg) tea.Cmd {
 
 		return nil
 	case "shift+tab":
-		a.finish(result{back: true})
+		a.goBack()
 
 		return nil
 	case "esc":
@@ -23,7 +23,7 @@ func (a *app) key(k tea.KeyMsg) tea.Cmd {
 			return nil
 		}
 
-		a.finish(result{back: true})
+		a.goBack()
 
 		return nil
 	}
@@ -34,6 +34,11 @@ func (a *app) key(k tea.KeyMsg) tea.Cmd {
 	}
 
 	return a.keyList(k)
+}
+
+func (a *app) goBack() {
+	t := a.cur.toggle
+	a.finish(result{back: true, on: t != nil && t.On})
 }
 
 func (a *app) move(delta int) {
@@ -53,7 +58,7 @@ func (a *app) keyList(k tea.KeyMsg) tea.Cmd {
 	case "down", "j":
 		a.move(1)
 	case "backspace":
-		a.finish(result{back: true})
+		a.goBack()
 	case "q":
 		a.finish(result{abort: true})
 	case "enter":
@@ -73,6 +78,12 @@ func (a *app) keyList(k tea.KeyMsg) tea.Cmd {
 
 func (a *app) toggleCurrent() {
 	s := a.cur
+	if s.toggle != nil {
+		s.toggle.On = !s.toggle.On
+
+		return
+	}
+
 	if s.kind == kindMulti && s.cursor >= 0 && s.cursor < len(s.checked) {
 		s.checked[s.cursor] = !s.checked[s.cursor]
 	}
@@ -95,9 +106,19 @@ func (a *app) toggleAll() {
 }
 
 func (a *app) answerConfirm(yes bool) {
-	if a.cur.kind == kindConfirm {
-		a.finish(result{yes: yes})
+	s := a.cur
+	if s.kind != kindConfirm {
+		return
 	}
+
+	t := s.toggle
+	if yes && t != nil && !t.On && t.Required != "" {
+		s.err = t.Required
+
+		return
+	}
+
+	a.finish(result{yes: yes, on: t != nil && t.On})
 }
 
 func (a *app) submitList() {
@@ -105,7 +126,7 @@ func (a *app) submitList() {
 	switch s.kind {
 	case kindInput:
 	case kindConfirm:
-		a.finish(result{yes: s.cursor == 0})
+		a.answerConfirm(s.cursor == 0)
 	case kindSelect:
 		if s.cursor >= 0 && s.cursor < len(s.opts) {
 			a.finish(result{values: []string{s.opts[s.cursor].Value}})

@@ -23,6 +23,17 @@ type Option struct {
 	Tone         Tone
 }
 
+type Answer struct {
+	Yes, On bool
+}
+
+type Toggle struct {
+	Label    string
+	Lines    []string
+	On       bool
+	Required string
+}
+
 func (o Option) Plain() string {
 	s := o.Label
 	if o.Hint != "" {
@@ -48,6 +59,7 @@ type Prompter interface {
 	MultiSelectOptional(id, title string, opts []Option) ([]string, error)
 	Select(id, title string, opts []Option, def string) (string, error)
 	Confirm(id, title, desc string, def bool) (bool, error)
+	ConfirmToggle(id, title, desc string, t Toggle) (Answer, error)
 }
 
 var ErrAborted = errors.New("aborted")

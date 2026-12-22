@@ -31,6 +31,7 @@ type result struct {
 	values []string
 	text   string
 	yes    bool
+	on     bool
 	back   bool
 	abort  bool
 }
@@ -54,6 +55,7 @@ type screen struct {
 	msel     int
 	moff     int
 	err      string
+	toggle   *prompt.Toggle
 }
 
 type showMsg struct {
@@ -255,10 +257,7 @@ func (p *tuiPrompter) Select(id, title string, opts []prompt.Option, def string)
 }
 
 func (p *tuiPrompter) Confirm(id, title, desc string, def bool) (bool, error) {
-	s := &screen{
-		kind: kindConfirm, id: id, title: title, desc: desc,
-		opts: []prompt.Option{{Value: "yes", Label: "Yes"}, {Value: "no", Label: "No"}},
-	}
+	s := confirmScreen(id, title, desc)
 	if !def {
 		s.cursor = 1
 	}
@@ -269,6 +268,22 @@ func (p *tuiPrompter) Confirm(id, title, desc string, def bool) (bool, error) {
 	}
 
 	return r.yes, nil
+}
+
+func confirmScreen(id, title, desc string) *screen {
+	return &screen{
+		kind: kindConfirm, id: id, title: title, desc: desc,
+		opts: []prompt.Option{{Value: "yes", Label: "Yes"}, {Value: "no", Label: "No"}},
+	}
+}
+
+func (p *tuiPrompter) ConfirmToggle(id, title, desc string, t prompt.Toggle) (prompt.Answer, error) {
+	s := confirmScreen(id, title, desc)
+	s.toggle = &t
+
+	r, err := p.ask(s)
+
+	return prompt.Answer{Yes: r.yes, On: r.on}, err
 }
 
 func labelsOf(opts []prompt.Option, values []string) string {

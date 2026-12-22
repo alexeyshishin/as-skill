@@ -65,7 +65,7 @@ func (pl *addPlan) newInstaller(opts addOpts, ios *iostreams.IOStreams) *install
 	return &install.Installer{
 		HarnessRoot: pl.harness, ProjectRoot: pl.project,
 		DryRun: opts.dryRun, Mode: pl.mode, Lock: pl.lock, Platforms: pl.plats,
-		ExcludeSkills: pl.exclude, Overwrite: pl.overwrite,
+		ExcludeSkills: pl.exclude, Overwrite: pl.overwrite, WillIgnore: pl.willIgnore,
 		Reporter: install.Reporter{IO: ios},
 	}
 }
@@ -230,16 +230,12 @@ func guardTarget(pl *addPlan, roots []string) guardHit {
 	return guardHit{}
 }
 
-func guardDefault(prev string, platCount int) string {
+func guardDefault(prev string) string {
 	if prev != "" {
 		return prev
 	}
 
-	if platCount == 1 {
-		return "copy"
-	}
-
-	return "drop"
+	return "ignore"
 }
 
 func resolveGuard(p prompt.Prompter, pl *addPlan, roots []string, prev map[string]string) error {
@@ -250,11 +246,15 @@ func resolveGuard(p prompt.Prompter, pl *addPlan, roots []string, prev map[strin
 		return fmt.Errorf("%s not git-ignored; add to .gitignore or use --copy", strings.Join(roots, ", "))
 	}
 
-	def := guardDefault(prev[string(target)], len(pl.plats))
+	def := guardDefault(prev[string(target)])
 
 	choice, err := p.Select("guard:"+string(target),
 		fmt.Sprintf("%s: %s not git-ignored, symlinks there would be committed", target, strings.Join(mine, ", ")),
 		[]prompt.Option{
+			{
+				Value: "ignore", Label: "add to .gitignore",
+				Hint: "keeps symlinks, the diff is shown before install", Selected: def == "ignore",
+			},
 			{Value: "drop", Label: "drop platform " + string(target), Selected: def == "drop"},
 			{
 				Value: "copy", Label: "switch ALL platforms to copy",
@@ -274,6 +274,16 @@ func resolveGuard(p prompt.Prompter, pl *addPlan, roots []string, prev map[strin
 
 func applyGuardChoice(pl *addPlan, choice string, target platform.ID, mine []string) error {
 	switch choice {
+	case "ignore":
+		if pl.willIgnore == nil {
+			pl.willIgnore = map[string]bool{}
+		}
+
+		for _, r := range mine {
+			pl.willIgnore[r] = true
+		}
+
+		return nil
 	case "copy":
 		pl.mode = lockfile.ModeCopy
 		pl.adjust = append(pl.adjust,

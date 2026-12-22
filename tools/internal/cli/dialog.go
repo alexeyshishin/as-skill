@@ -298,6 +298,8 @@ type addPlan struct {
 	overwrite        map[string]bool
 	adjust           []string
 	hooks            []string
+	willIgnore       map[string]bool
+	ignore           []string
 }
 
 type addDialogRun struct {
@@ -316,6 +318,8 @@ type addDialogRun struct {
 	custom    customizeState
 	prevRes   map[string]string
 	prevHooks []string
+
+	ignoreChoice map[lockfile.Mode]bool
 }
 
 func addDialog(opts addOpts, d Deps) (*addPlan, error) {
@@ -324,7 +328,7 @@ func addDialog(opts addOpts, d Deps) (*addPlan, error) {
 
 	r := &addDialogRun{
 		d: d, opts: opts, p: p, pl: &addPlan{dialog: true},
-		names: opts.names, prevRes: map[string]string{},
+		names: opts.names, prevRes: map[string]string{}, ignoreChoice: map[lockfile.Mode]bool{},
 	}
 
 	err := runSteps([]func() (bool, error){
@@ -456,7 +460,7 @@ func (r *addDialogRun) stepMode() (bool, error) {
 
 func (r *addDialogRun) stepConflicts() (bool, error) {
 	r.pl.plats, r.pl.mode = append([]platform.ID(nil), r.rawPlats...), r.rawMode
-	r.pl.overwrite, r.pl.adjust = nil, nil
+	r.pl.overwrite, r.pl.adjust, r.pl.willIgnore = nil, nil, nil
 
 	return resolveConflicts(r.p, r.opts, r.pl, r.prevRes, r.d.IO)
 }
@@ -477,14 +481,6 @@ func (r *addDialogRun) stepHooks() (bool, error) {
 	r.prevHooks, r.pl.hooks = got, got
 
 	return true, nil
-}
-
-func (r *addDialogRun) stepConfirm() (bool, error) {
-	if r.opts.dryRun {
-		return false, nil
-	}
-
-	return true, confirm(r.p, "Install?", addSummary(r.opts, r.pl, r.platSrc, r.d.Locator))
 }
 
 func addSummary(opts addOpts, pl *addPlan, platSrc string, loc harness.Locator) string {
