@@ -30,7 +30,7 @@ No telemetry: nothing in the repo sends data anywhere except the items above.
 
 ## Skill scope
 
-- `obsidian` reads and writes files inside `$OBSIDIAN_VAULT`.
+- `obsidian` reads and writes files inside the vault it is installed into.
 - `git` does no push, tag, GitHub release or branch deletion without explicit confirmation.
 - `devops` advisory agents are read-only; executing agents write only their own files; production changes go through ArgoCD, never a direct `kubectl apply`.
 

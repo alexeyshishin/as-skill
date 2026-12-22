@@ -34,7 +34,7 @@ as-skill/
 
 Each `domains/<name>/manifest.yaml` declares:
 - `name`, `description` — what the domain is
-- `requires_env` — environment variables the domain won't deploy without (e.g. `OBSIDIAN_VAULT` for `obsidian`)
+- `requires_env` — environment variables the domain won't deploy without
 - `targets` — where rules/skills/agents land after install
 
 Dependencies run top-down: an agent knows about a skill, a skill knows about a rule. Not the reverse — **except in `code`** (see below).
@@ -51,7 +51,7 @@ Dependencies run top-down: an agent knows about a skill, a skill knows about a r
 | `devops` | — | Kubernetes, Helm, GitLab CI, ArgoCD — advisory (Consilium) and executing agents |
 | `docs` | — | README.md + README_RUS.md and licenses — writer and reviewer agents, skills with linters, third-party attribution, AI-slop check of both READMEs, Russian-text humanizing, C4 architecture diagrams rendered from a JSON model |
 | `git` | — | Git workflow — Conventional Commits, PR descriptions, semver releases |
-| `obsidian` | `OBSIDIAN_VAULT` | Obsidian PKB on PARA — ingest, inbox triage, note critique, splitting, hub untangling |
+| `obsidian` | — | Obsidian PKB on PARA — ingest, inbox triage, note critique, splitting, hub untangling |
 | `resume` | — | Resume review and job search — ATS optimization, bullets, tailoring, cover letters, interview prep (22 skills adapted from Paramchoudhary/ResumeSkills, MIT) |
 | `university` | — | Graduation thesis (ВКР) — writer and reviewer agents, Markdown → GOST 7.32 `.docx` skill |
 
@@ -86,18 +86,15 @@ owned-vs-foreign and mode apart even when a project mixes the two across runs.
 - rules, skills, agents for every domain → `${CLAUDE_HOME}/{rules,skills,agents}/`
 - `domains/core/skills/*` (domain-independent — `caveman`, `memory-bank`, `memory-bank-defrag`, `advanced-search`) → `${CLAUDE_HOME}/skills/`, installed the same way as any other domain's skills
 
-`obsidian` is the one domain gated on `requires_env: OBSIDIAN_VAULT` — an
-opt-in check (install it only for users who actually keep a vault), not a
-path source. Its skills still reference their rules by a path relative to
-the vault root (`.claude/rules/<file>.md`), so install it with `--project`
-pointed at the vault root — otherwise the project's `.claude/` and the vault
-are different directories and that reference won't resolve.
+`obsidian` skills reference their rules by a path relative to the vault root
+(`.claude/rules/<file>.md`), so install it with `--project` pointed at the vault
+root (or run `as-skill add` from there) — otherwise the project's `.claude/` and
+the vault are different directories and that reference won't resolve.
 
 If a domain's `requires_env` isn't satisfied, an explicit `as-skill add
 <name>` request fails outright; `as-skill add all`
-instead skips it with a warning and installs the rest. Right now only
-`obsidian` declares `requires_env`; no domain currently declares a
-`requires_bin` gate.
+instead skips it with a warning and installs the rest. No domain currently
+declares a `requires_env` or `requires_bin` gate.
 
 Other verbs: `as-skill list [domains|skills|platforms]` (marks installed), `as-skill doctor` (status table + checks). The hidden `--harness-root` flag still works (`hooks enable|disable` refuse a `$HOME` project like `add`/`remove`). Harness checkout is auto-resolved (`--harness-root` → cwd walk-up → binary's real path), so a binary built here works from any project.
 

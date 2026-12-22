@@ -25,7 +25,7 @@ A repository of templates for agents, skills, rules and hooks for AI coding agen
 
 | Domain                              | Requirements         | Description                                                                                                                                                                                                      |
 | ----------------------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [**`obsidian`**](domains/obsidian/) | env `OBSIDIAN_VAULT` | A PKB on Obsidian following PARA — ingesting sources into the vault, inbox triage, frontmatter enrichment, note critique, splitting large notes and lectures, untangling MOC hubs.                               |
+| [**`obsidian`**](domains/obsidian/) | —                    | A PKB on Obsidian following PARA — ingesting sources into the vault, inbox triage, frontmatter enrichment, note critique, splitting large notes and lectures, untangling MOC hubs.                               |
 | [**`git`**](domains/git/)           | —                    | Git workflow — Conventional Commits (subject only, no AI attribution), PR descriptions, semver releases with a tag and a GitHub release.                                                                         |
 | [**`content`**](domains/content/)   | —                    | Content — a workspace with status folders for posts, Telegram posts, articles, post images, humanizing Russian-language text.                                                                                                |
 | [**`code`**](domains/code/)         | —                    | The development loop: plan → build → review → debug. A portable mini-harness — installs into any other project.                                                                                                  |
@@ -36,7 +36,7 @@ A repository of templates for agents, skills, rules and hooks for AI coding agen
 | [**`docs`**](domains/docs/)         | —                    | README and licenses — `README.md` plus its Russian translation `README_RUS.md` written from the code, a license chosen and copied verbatim, third-party attribution, an AI-slop check of both READMEs, a humanizer for Russian text, and C4 architecture diagrams rendered to SVG from a JSON model; writer/reviewer agents and linters. |
 
 
-`obsidian` is installed only when `OBSIDIAN_VAULT` is set — the path to the vault root (`export OBSIDIAN_VAULT="$HOME/path/to/vault"`, for example in `~/.zshrc`). Without it, `add all` skips the domain with a warning, while an explicit `add obsidian` fails with an error. The other domains are always installed.
+`obsidian` is meant for the vault itself: run `as-skill add obsidian` from the vault root, because its skills reference rules relative to it.
 
 ## Repository structure
 
