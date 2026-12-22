@@ -290,3 +290,22 @@ func TestSaveAtomic(t *testing.T) {
 		t.Fatalf("leftover files: %v", ents)
 	}
 }
+
+func TestCloneIsDeep(t *testing.T) {
+	t.Parallel()
+
+	lf := &Lockfile{Entries: []Entry{{
+		Domain: "code", Kind: KindHooks, Path: "/p/a", Platforms: []string{"claude", "codex"}, Items: []string{"x", "y"},
+	}}}
+
+	cp := lf.Clone()
+	cp.Entries[0].Platforms[0] = "changed"
+	cp.Entries[0].Items[0] = "changed"
+	cp.Entries[0].Path = "/p/b"
+	cp.Entries = append(cp.Entries, Entry{Domain: "extra"})
+
+	got := lf.Entries[0]
+	if len(lf.Entries) != 1 || got.Path != "/p/a" || got.Platforms[0] != "claude" || got.Items[0] != "x" {
+		t.Fatalf("original mutated through clone: %+v", lf.Entries)
+	}
+}

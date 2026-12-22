@@ -25,6 +25,12 @@ type srcHook struct {
 	reg hookcfg.HookReg
 }
 
+func IsRegisteredHook(sourcePath string) bool {
+	_, ok := hookcfg.ReadRegisterHeader(sourcePath)
+
+	return ok
+}
+
 func (in *Installer) sourceHooks(reg *harness.Registry, domains []string) ([]srcHook, error) {
 	var out []srcHook
 

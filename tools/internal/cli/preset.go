@@ -8,8 +8,13 @@ import (
 	"github.com/alexeyshishin/as-skill/tools/internal/prompt"
 )
 
+const (
+	presetOnly = "only"
+	presetSkip = "skip"
+)
+
 func (r *addDialogRun) stepPreset() (bool, error) {
-	if len(r.opts.names) > 0 {
+	if len(r.opts.names) > 0 || r.opts.presetMode == presetSkip {
 		return false, nil
 	}
 
@@ -23,7 +28,12 @@ func (r *addDialogRun) stepPreset() (bool, error) {
 		def = r.preset.Name
 	}
 
-	got, err := r.p.Select("preset", "Preset", presetOptions(presets, def), def)
+	only := r.opts.presetMode == presetOnly
+	if only && def == "" {
+		def = presets[0].Name
+	}
+
+	got, err := r.p.Select("preset", "Preset", presetOptions(presets, def, !only), def)
 	if err != nil {
 		return true, abortErr(err)
 	}
@@ -37,8 +47,11 @@ func (r *addDialogRun) stepPreset() (bool, error) {
 	return true, nil
 }
 
-func presetOptions(presets []harness.Preset, def string) []prompt.Option {
-	opts := []prompt.Option{{Label: "manual", Hint: "pick domains yourself", Selected: def == ""}}
+func presetOptions(presets []harness.Preset, def string, withManual bool) []prompt.Option {
+	var opts []prompt.Option
+	if withManual {
+		opts = append(opts, prompt.Option{Label: "manual", Hint: "pick domains yourself", Selected: def == ""})
+	}
 
 	for i := range presets {
 		p := &presets[i]

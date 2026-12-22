@@ -25,6 +25,7 @@ const (
 	kindConfirm
 	kindBoard
 	kindPage
+	kindTree
 )
 
 type crumb struct{ id, label, value string }
@@ -44,6 +45,7 @@ type screen struct {
 	id       string
 	title    string
 	desc     string
+	notice   string
 	opts     []prompt.Option
 	cursor   int
 	off      int
@@ -65,6 +67,7 @@ type screen struct {
 	reader   *reader
 	board    *prompt.Board
 	page     *page
+	tree     *treeState
 }
 
 type showMsg struct {
@@ -82,6 +85,7 @@ type tuiPrompter struct {
 	crumbs []crumb
 
 	budgets map[string]prompt.Budget
+	notice  string
 }
 
 func New() prompt.Prompter { return &tuiPrompter{out: os.Stderr} }
@@ -149,8 +153,11 @@ func (p *tuiPrompter) truncate(id string) {
 	}
 }
 
+func (p *tuiPrompter) Notice(msg string) { p.notice = msg }
+
 func (p *tuiPrompter) ask(s *screen) (result, error) {
 	p.start()
+	s.notice, p.notice = p.notice, ""
 	p.truncate(s.id)
 
 	reply := make(chan result, 1)
@@ -315,6 +322,15 @@ func (p *tuiPrompter) Board(id string, b prompt.Board) (prompt.BoardChoice, erro
 	r, err := p.ask(s)
 
 	return prompt.BoardChoice{Key: r.text, Row: r.row}, err
+}
+
+func (p *tuiPrompter) Tree(id, title string, t prompt.Tree) ([]string, error) {
+	r, err := p.ask(newTreeScreen(id, title, t))
+	if err != nil {
+		return nil, err
+	}
+
+	return r.values, nil
 }
 
 func (p *tuiPrompter) Page(id string, pg prompt.Page) (bool, error) {

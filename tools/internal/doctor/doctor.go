@@ -48,6 +48,28 @@ func EntryHealth(e lockfile.Entry) string {
 	return HealthOK
 }
 
+func Drifted(lock *lockfile.Lockfile, e lockfile.Entry) bool {
+	if EntryHealth(e) == HealthMissing {
+		return false
+	}
+
+	switch e.Mode {
+	case lockfile.ModeRender:
+		return RenderState(e).Drifted
+	case lockfile.ModeCopy:
+		if e.SHA256 == "" {
+			return false
+		}
+
+		match, err := CopyMatchesIn(lock, e)
+
+		return err == nil && !match
+	case lockfile.ModeLink, lockfile.ModeBlock:
+	}
+
+	return false
+}
+
 func SortedEntries(lock *lockfile.Lockfile) []lockfile.Entry {
 	entries := append([]lockfile.Entry(nil), lock.Entries...)
 	sort.Slice(entries, func(i, j int) bool {

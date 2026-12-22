@@ -267,5 +267,9 @@ func (a *app) boardHints() [][2]string {
 		out = append(out, [2]string{h.Key, h.Label})
 	}
 
+	if a.cur.board.Back {
+		out = append(out, [2]string{"esc", "back"})
+	}
+
 	return append(out, [2]string{"q", "quit"})
 }

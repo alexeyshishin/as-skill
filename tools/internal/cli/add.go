@@ -27,9 +27,14 @@ func runAdd(args []string, d Deps) error {
 		return nil
 	}
 
+	return runAddOpts(opts, d)
+}
+
+func runAddOpts(opts addOpts, d Deps) error {
+	ios := d.IO
 	dlg := wantDialog(d, opts)
 
-	err = checkGate(opts, dlg)
+	err := checkGate(opts, dlg)
 	if err != nil {
 		return err
 	}
@@ -53,15 +58,19 @@ func planAdd(opts addOpts, d Deps, dlg bool) (*addPlan, error) {
 func executeAdd(opts addOpts, pl *addPlan, ios *iostreams.IOStreams) error {
 	in := pl.newInstaller(opts, ios)
 
-	if err := writeIgnores(opts, pl, ios); err != nil {
-		return err
-	}
-
 	if err := guardLinkRoots(pl, in); err != nil {
 		return err
 	}
 
 	if err := checkConflicts(pl, in); err != nil {
+		return err
+	}
+
+	if err := checkPreflight(pl, in); err != nil {
+		return err
+	}
+
+	if err := writeIgnores(opts, pl, ios); err != nil {
 		return err
 	}
 
@@ -73,6 +82,17 @@ func executeAdd(opts addOpts, pl *addPlan, ios *iostreams.IOStreams) error {
 	}
 
 	return finishAdd(opts, pl, in, ios, runErr)
+}
+
+func checkPreflight(pl *addPlan, in *install.Installer) error {
+	_, err := in.PlanInstall(pl.reg, domainReqs(pl.sel), pl.sel.Skills)
+
+	var pre *install.PreflightError
+	if errors.As(err, &pre) {
+		return err
+	}
+
+	return nil
 }
 
 func checkConflicts(pl *addPlan, in *install.Installer) error {

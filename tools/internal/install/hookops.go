@@ -77,6 +77,10 @@ func (in *Installer) reportUnregistered(removed []hookcfg.Unregistered, path str
 
 	for _, r := range removed {
 		in.sayf("%s %s (%s) in %s", verb, r.Hook, r.Event, path)
+
+		if in.DryRun {
+			in.note(Removal{Kind: DropsHook, Path: path, Detail: r.Hook + " (" + r.Event + ")"})
+		}
 	}
 }
 

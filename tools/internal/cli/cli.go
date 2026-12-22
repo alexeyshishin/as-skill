@@ -16,6 +16,9 @@ type Deps struct {
 	Prompter    func() prompt.Prompter
 	Interactive func() bool
 	Locator     harness.Locator
+
+	hub   bool
+	state *hubState
 }
 
 func (d Deps) newPrompter() prompt.Prompter {
@@ -50,6 +53,10 @@ func Dispatch(args []string, d Deps) error {
 	}
 
 	ios := d.IO
+	if len(args) == 0 && d.interactive() {
+		return runHub(d)
+	}
+
 	if len(args) == 0 {
 		printUsage(ios.Stderr())
 
@@ -81,6 +88,8 @@ func printUsage(w io.Writer) {
 	_, _ = fmt.Fprint(w, `as-skill — add as-skill domains and skills to a project's platform dirs (default .claude/)
 
 Usage:
+  as-skill                               in a terminal: menu (add from a preset or by
+                                         domain, doctor, remove)
   as-skill add <name...> -p <path> -y   add domains and/or skills (symlinks by default);
                                          a name is a domain, else a skill; `+"`all`"+` = every domain
   as-skill remove <name...> -p <path> -y

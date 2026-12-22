@@ -18,6 +18,7 @@ import (
 type RemoveTarget struct {
 	Name   string
 	Domain bool
+	Hook   string
 	Rows   []lockfile.Entry
 	Cover  []lockfile.Entry
 }
@@ -94,11 +95,11 @@ func ResolveRemoveTargets(lock *lockfile.Lockfile, projectRoot string, names []s
 
 func resolveRemoveTarget(lock *lockfile.Lockfile, projectRoot, n string) (RemoveTarget, error) {
 	if rows := domainRows(lock, n); len(rows) > 0 {
-		return RemoveTarget{n, true, rows, nil}, nil
+		return RemoveTarget{Name: n, Domain: true, Rows: rows}, nil
 	}
 
 	if rows := namedSkillRows(lock, n); len(rows) > 0 {
-		return RemoveTarget{n, false, rows, coverRows(lock, projectRoot, n)}, nil
+		return RemoveTarget{Name: n, Rows: rows, Cover: coverRows(lock, projectRoot, n)}, nil
 	}
 
 	if cov := coverRows(lock, projectRoot, n); len(cov) > 0 {
@@ -106,6 +107,23 @@ func resolveRemoveTarget(lock *lockfile.Lockfile, projectRoot, n string) (Remove
 	}
 
 	return RemoveTarget{}, fmt.Errorf("%q is not installed in this project (see `as-skill doctor`)", n)
+}
+
+func ResolveHookTarget(lock *lockfile.Lockfile, domain, file string) (RemoveTarget, error) {
+	var rows []lockfile.Entry
+
+	for i := range lock.Entries {
+		if e := &lock.Entries[i]; e.Domain == domain && e.Kind == lockfile.KindHooks && e.Name == file {
+			rows = append(rows, *e)
+		}
+	}
+
+	if len(rows) == 0 {
+		return RemoveTarget{}, fmt.Errorf("hook %s/%s is not installed as its own entry (see `as-skill doctor`)",
+			domain, file)
+	}
+
+	return RemoveTarget{Name: file, Hook: domain, Rows: rows}, nil
 }
 
 func domainRows(lock *lockfile.Lockfile, n string) []lockfile.Entry {
@@ -204,7 +222,7 @@ func (in *Installer) RemovePlan(reg *harness.Registry, targets []RemoveTarget) (
 
 	for _, t := range targets {
 		u := &removeUnit{target: t}
-		if reg != nil {
+		if reg != nil && t.Hook == "" {
 			if t.Domain {
 				_, u.harness = reg.Domains[t.Name]
 			} else {
@@ -543,6 +561,7 @@ func (in *Installer) keepShared(path string, remaining []string, record func()) 
 	users := strings.Join(remaining, ",")
 	if in.DryRun {
 		in.sayf("would keep     %s — still used by %s", path, users)
+		in.note(Removal{Kind: KeepsRow, Path: path, Detail: users})
 
 		return
 	}
@@ -624,7 +643,7 @@ func (in *Installer) removeOwned(entry *lockfile.Entry, dst string, isLink bool)
 	}
 
 	if in.DryRun {
-		in.sayf("would remove   %s", dst)
+		in.wouldRemove(dst, entry.Mode)
 
 		return true
 	}
@@ -721,7 +740,7 @@ func (in *Installer) removeEntry(e *lockfile.Entry) bool {
 	}
 
 	if in.DryRun {
-		in.sayf("would remove   %s", e.Path)
+		in.wouldRemove(e.Path, e.Mode)
 
 		return true
 	}
@@ -829,7 +848,7 @@ func (in *Installer) removeRowPath(st *removeState, e *lockfile.Entry, p string,
 	}
 
 	if in.DryRun {
-		in.sayf("would remove   %s", p)
+		in.wouldRemove(p, e.Mode)
 	} else {
 		if !in.removeTracked(p, !isLink) {
 			res.dirty = true

@@ -114,8 +114,12 @@ func writeIgnores(opts addOpts, pl *addPlan, ios *iostreams.IOStreams) error {
 	verb := "updated"
 	if opts.dryRun {
 		verb = "would update"
-	} else if err := install.AppendIgnores(pl.project, pl.ignore); err != nil {
-		return fmt.Errorf("updating .gitignore: %w", err)
+	} else {
+		if err := install.AppendIgnores(pl.project, pl.ignore); err != nil {
+			return fmt.Errorf("updating .gitignore: %w", err)
+		}
+
+		pl.lock.RecordIgnores(pl.ignore)
 	}
 
 	_, _ = fmt.Fprintf(ios.Stdout(), "%s .gitignore: + %s\n", verb, strings.Join(pl.ignore, ", "))

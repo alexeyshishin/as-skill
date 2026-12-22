@@ -7,6 +7,9 @@ description: "Dev loop: plan, build, review, debug."
 
 requires_env: []
 
+support_hooks:
+  - test-gate-record.sh
+
 targets:
   rules:  ${CLAUDE_HOME}/rules
   skills: ${CLAUDE_HOME}/skills

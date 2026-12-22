@@ -38,37 +38,45 @@ func recordedPlatforms(rows []lockfile.Entry) []platform.ID {
 }
 
 type removeRun struct {
-	d           Deps
-	opts        addOpts
-	dlg         bool
-	pr          prompt.Prompter
-	nameArgs    bool
-	projectRoot string
-	harnessRoot string
-	prevProj    string
-	names       []string
-	prevNames   []string
-	prevPlats   []platform.ID
-	lock        *lockfile.Lockfile
-	targets     []install.RemoveTarget
-	reg         *harness.Registry
-	plats       []platform.ID
+	d            Deps
+	opts         addOpts
+	dlg          bool
+	pr           prompt.Prompter
+	nameArgs     bool
+	projectRoot  string
+	harnessRoot  string
+	prevProj     string
+	names        []string
+	prevNames    []string
+	prevPlats    []platform.ID
+	lock         *lockfile.Lockfile
+	targets      []install.RemoveTarget
+	reg          *harness.Registry
+	plats        []platform.ID
+	tree         removeTree
+	unchecked    []string
+	useTree      bool
+	treer        prompt.Treer
+	dropIgnores  bool
+	shownIgnores []string
 }
 
 func runRemove(args []string, d Deps) error {
-	ios := d.IO
-
 	opts, err := parseAddArgs("remove", args)
 	if err != nil {
 		return err
 	}
 
 	if opts.help {
-		printUsage(ios.Stdout())
+		printUsage(d.IO.Stdout())
 
 		return nil
 	}
 
+	return runRemoveOpts(opts, d)
+}
+
+func runRemoveOpts(opts addOpts, d Deps) error {
 	dlg := wantDialog(d, opts)
 	if !dlg && (len(opts.names) == 0 || (!opts.yes && !opts.dryRun)) {
 		return gateError(opts)
@@ -79,17 +87,30 @@ func runRemove(args []string, d Deps) error {
 		r.pr = d.newPrompter()
 	}
 
-	err = runSteps([]func() (bool, error){
-		r.stepProject, r.stepLoadLock, r.stepNames, r.stepTargets, r.stepPlatforms, r.stepConfirm,
-	})
+	err := runSteps(r.steps(), d.hub)
 
-	prompt.Close(r.pr)
+	releasePrompter(d, r.pr, err)
 
 	if err != nil {
 		return err
 	}
 
 	return r.apply()
+}
+
+func (r *removeRun) steps() []func() (bool, error) {
+	if tr, ok := r.pr.(prompt.Treer); ok && r.dlg && !r.nameArgs {
+		r.useTree, r.treer = true, tr
+
+		return []func() (bool, error){
+			r.stepProject, r.stepLoadLock, r.stepLocate, r.stepPlatforms,
+			r.stepTree, r.stepTreeTargets, r.stepDrift, r.stepTreeConfirm,
+		}
+	}
+
+	return []func() (bool, error){
+		r.stepProject, r.stepLoadLock, r.stepNames, r.stepTargets, r.stepPlatforms, r.stepConfirm,
+	}
 }
 
 func (r *removeRun) stepProject() (bool, error) {
@@ -174,12 +195,7 @@ func (r *removeRun) locateHarness() error {
 }
 
 func (r *removeRun) stepPlatforms() (bool, error) {
-	var allRows []lockfile.Entry
-
-	for _, t := range r.targets {
-		allRows = append(allRows, t.Rows...)
-		allRows = append(allRows, t.Cover...)
-	}
+	allRows := r.platformRows()
 
 	if len(r.opts.agents) > 0 {
 		var err error
@@ -205,12 +221,54 @@ func (r *removeRun) stepPlatforms() (bool, error) {
 	return false, nil
 }
 
-func (r *removeRun) stepConfirm() (bool, error) {
-	if r.dlg && !r.opts.dryRun {
-		return true, confirm(r.pr, "Remove?", removeSummary(r.projectRoot, r.names, r.plats))
+func (r *removeRun) platformRows() []lockfile.Entry {
+	var rows []lockfile.Entry
+
+	if r.useTree {
+		for i := range r.lock.Entries {
+			if e := &r.lock.Entries[i]; !skipRemoveRow(e) {
+				rows = append(rows, *e)
+			}
+		}
+
+		return rows
 	}
 
-	return false, nil
+	for _, t := range r.targets {
+		rows = append(rows, t.Rows...)
+		rows = append(rows, t.Cover...)
+	}
+
+	return rows
+}
+
+func (r *removeRun) stepConfirm() (bool, error) {
+	if !r.dlg || r.opts.dryRun {
+		return false, nil
+	}
+
+	summary := removeSummary(r.projectRoot, r.names, r.plats)
+
+	rs, err := r.installer(true).PreviewRemove(r.reg, r.targets)
+
+	t := ignoreToggle(rs)
+	if err != nil || t == nil {
+		return true, confirm(r.pr, "Remove?", summary)
+	}
+
+	got, err := r.pr.ConfirmToggle("confirm", "Remove?", summary, *t)
+	if err != nil {
+		return true, abortErr(err)
+	}
+
+	if !got.Yes {
+		return true, errAborted
+	}
+
+	r.dropIgnores = got.On
+	r.shownIgnores = ignoreDetails(rs)
+
+	return true, nil
 }
 
 func (r *removeRun) apply() error {
@@ -218,11 +276,7 @@ func (r *removeRun) apply() error {
 
 	r.announce()
 
-	in := &install.Installer{
-		HarnessRoot: r.harnessRoot, ProjectRoot: r.projectRoot,
-		DryRun: r.opts.dryRun, Lock: r.lock, Platforms: r.plats,
-		Reporter: install.Reporter{IO: ios},
-	}
+	in := r.installer(r.opts.dryRun)
 
 	plan, err := in.RemovePlan(r.reg, r.targets)
 	if err != nil {
@@ -242,6 +296,12 @@ func (r *removeRun) apply() error {
 	if runErr != nil {
 		return runErr
 	}
+
+	if err := r.dropRecordedIgnores(); err != nil {
+		return err
+	}
+
+	r.announceIgnoreDry()
 
 	if err := plan.Problems(); err != nil {
 		return err

@@ -169,3 +169,17 @@ func TestParseManifestStrict(t *testing.T) {
 		}
 	}
 }
+
+func TestParseManifestSupportHooks(t *testing.T) {
+	t.Parallel()
+
+	p := filepath.Join(t.TempDir(), "manifest.yaml")
+	if err := os.WriteFile(p, []byte("name: x\nsupport_hooks:\n  - a.sh\n  - b.sh\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	m, err := ParseManifest(p)
+	if err != nil || !reflect.DeepEqual(m.SupportHooks, []string{"a.sh", "b.sh"}) {
+		t.Fatalf("m=%+v err=%v", m, err)
+	}
+}

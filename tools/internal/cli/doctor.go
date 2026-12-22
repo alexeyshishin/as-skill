@@ -57,7 +57,7 @@ func runDoctor(args []string, d Deps) error {
 
 func browseDoctor(opts doctorOpts, setup doctorSetup, d Deps) (doctorSetup, error) {
 	pr := d.newPrompter()
-	err := doctorDialog(pr, setup)
+	err := doctorDialog(pr, setup, false)
 
 	prompt.Close(pr)
 

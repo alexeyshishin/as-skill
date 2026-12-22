@@ -90,6 +90,19 @@ func (o Option) Plain() string {
 	return s
 }
 
+type Noticer interface {
+	Notice(msg string)
+}
+
+func Notice(p Prompter, msg string) bool {
+	n, ok := p.(Noticer)
+	if ok {
+		n.Notice(msg)
+	}
+
+	return ok
+}
+
 func Close(p Prompter) {
 	if c, ok := p.(io.Closer); ok {
 		_ = c.Close()
@@ -119,6 +132,7 @@ type Board struct {
 	Keys    []Hint
 	Cursor  int
 	Status  []string
+	Back    bool
 }
 
 type BoardChoice struct {
@@ -136,9 +150,30 @@ type PageLine struct {
 }
 
 type Page struct {
-	Title string
-	Lines []PageLine
-	Ask   string
+	Title  string
+	Lines  []PageLine
+	Ask    string
+	Toggle *Toggle
+}
+
+type TreeNode struct {
+	Value, Label string
+	Hint, Tag    string
+	Parent       string
+	Fixed        bool
+	Tone         Tone
+}
+
+type Tree struct {
+	Nodes     []TreeNode
+	Unchecked []string
+	Toggle    string
+	Preview   func(unchecked []string) []PageLine
+	Validate  func(unchecked []string) error
+}
+
+type Treer interface {
+	Tree(id, title string, t Tree) ([]string, error)
 }
 
 type Pager interface {

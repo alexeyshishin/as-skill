@@ -40,15 +40,17 @@ type doctorTUI struct {
 	rows   []doctor.Row
 	cursor int
 	status []string
+
+	backOut bool
 }
 
-func doctorDialog(pr prompt.Prompter, setup doctorSetup) error {
+func doctorDialog(pr prompt.Prompter, setup doctorSetup, backOut bool) error {
 	ui, ok := pr.(doctorUI)
 	if !ok {
 		return errors.New("doctor: this prompter cannot show the table")
 	}
 
-	t := &doctorTUI{ui: ui, setup: setup, lint: lintNotes(setup)}
+	t := &doctorTUI{ui: ui, setup: setup, lint: lintNotes(setup), backOut: backOut}
 
 	for {
 		if err := t.load(); err != nil {
@@ -68,6 +70,10 @@ func isQuit(err error) bool {
 
 func (t *doctorTUI) step() (bool, error) {
 	choice, err := t.ui.Board("doctor", t.board())
+	if t.backOut && errors.Is(err, prompt.ErrBack) {
+		return false, err
+	}
+
 	if isQuit(err) {
 		return true, nil
 	}
@@ -149,6 +155,7 @@ func (t *doctorTUI) board() prompt.Board {
 		},
 		Cursor: t.cursor,
 		Status: t.status,
+		Back:   t.backOut,
 	}
 
 	for i := range t.rows {

@@ -639,6 +639,7 @@ func (in *Installer) syncAgentsMD() error {
 
 	if in.DryRun {
 		in.sayf("would update   %s", doc.path)
+		in.note(Removal{Kind: UpdatesAgents, Path: doc.path})
 
 		return nil
 	}

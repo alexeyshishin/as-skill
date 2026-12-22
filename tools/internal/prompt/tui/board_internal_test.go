@@ -232,3 +232,82 @@ func TestConfirmPageDropsKeysTypedBeforeIt(t *testing.T) {
 		}
 	}
 }
+
+func TestConfirmPageToggleKeyFlipsAndDropsTypeAhead(t *testing.T) {
+	t.Parallel()
+
+	tg := &prompt.Toggle{Label: "update .gitignore", On: true}
+	a := newApp(&screen{kind: kindPage, id: "p", page: &page{Page: prompt.Page{Ask: "Remove?", Toggle: tg}}})
+
+	if v := fits(t, a, 80, 14); !strings.Contains(v, "update .gitignore") {
+		t.Fatalf("toggle not shown:\n%s", v)
+	}
+
+	press(a, typeRunes("t"))
+
+	if tg.On {
+		t.Fatal("t did not switch the toggle off")
+	}
+
+	if _, done := a.outcome(); done {
+		t.Fatal("t answered the page")
+	}
+
+	press(a, typeRunes("y"))
+
+	if r, done := a.outcome(); !done || !r.yes || tg.On {
+		t.Fatalf("%+v %v %v", r, done, tg.On)
+	}
+}
+
+func TestReadOnlyPageIgnoresToggleKey(t *testing.T) {
+	t.Parallel()
+
+	tg := &prompt.Toggle{On: true}
+	a := newApp(&screen{kind: kindPage, id: "p", page: &page{Page: prompt.Page{Toggle: tg}}})
+
+	press(a, typeRunes("t"))
+
+	if !tg.On {
+		t.Fatal("read-only page flipped the toggle")
+	}
+}
+
+func TestBoardBackHintOnlyWhenAsked(t *testing.T) {
+	t.Parallel()
+
+	a := boardApp(120, 30, 2)
+	if strings.Contains(plain(a), "esc") {
+		t.Fatal("esc hint without Back")
+	}
+
+	a.cur.board.Back = true
+
+	if v := plain(a); !strings.Contains(v, "esc") || !strings.Contains(v, "back") {
+		t.Fatalf("no esc back hint:\n%s", v)
+	}
+}
+
+func TestScreenNoticeIsShownWrappedAndOnlyOnItsScreen(t *testing.T) {
+	t.Parallel()
+
+	msg := "error: nothing installed in /a/very/long/project/path/that/needs/wrapping/on/a/narrow/terminal (see `as-skill doctor`)"
+	s := &screen{kind: kindSelect, id: "hub", title: "Menu", notice: msg, opts: []prompt.Option{{Value: "a", Label: "alpha"}}}
+	a := newApp(s)
+	press(a, tea.WindowSizeMsg{Width: 80, Height: 24})
+
+	v := fits(t, a, 80, 24)
+	if !strings.Contains(v, "nothing installed") || !strings.Contains(v, "doctor") {
+		t.Fatalf("notice missing or cut:\n%s", v)
+	}
+
+	p := &tuiPrompter{}
+	p.Notice("x")
+
+	s2 := &screen{}
+	s2.notice, p.notice = p.notice, ""
+
+	if s2.notice != "x" || p.notice != "" {
+		t.Fatal("notice must move to one screen and clear")
+	}
+}

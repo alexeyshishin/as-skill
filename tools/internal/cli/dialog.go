@@ -27,7 +27,7 @@ func abortErr(err error) error {
 	return err
 }
 
-func runSteps(steps []func() (bool, error)) error {
+func runSteps(steps []func() (bool, error), backOut bool) error {
 	asked := make([]bool, len(steps))
 	for i := 0; i < len(steps); {
 		a, err := steps[i]()
@@ -39,6 +39,8 @@ func runSteps(steps []func() (bool, error)) error {
 
 			if j >= 0 {
 				i = j
+			} else if backOut {
+				return prompt.ErrBack
 			}
 
 			continue
@@ -53,6 +55,18 @@ func runSteps(steps []func() (bool, error)) error {
 	}
 
 	return nil
+}
+
+func releasePrompter(d Deps, p prompt.Prompter, err error) {
+	if d.hub && err != nil && !errors.Is(err, errAborted) && !errors.Is(err, prompt.ErrAborted) {
+		return
+	}
+
+	if d.state != nil {
+		d.state.closed = true
+	}
+
+	prompt.Close(p)
 }
 
 func wantDialog(d Deps, o addOpts) bool {
@@ -330,7 +344,6 @@ type addDialogRun struct {
 
 func addDialog(opts addOpts, d Deps) (*addPlan, error) {
 	p := d.newPrompter()
-	defer prompt.Close(p)
 
 	r := &addDialogRun{
 		d: d, opts: opts, p: p, pl: &addPlan{dialog: true},
@@ -340,7 +353,10 @@ func addDialog(opts addOpts, d Deps) (*addPlan, error) {
 	err := runSteps([]func() (bool, error){
 		r.stepProject, r.stepLoad, r.stepPreset, r.stepDomains, r.stepResolve, r.stepCustomize,
 		r.stepPlatforms, r.stepMode, r.stepConflicts, r.stepHooks, r.stepConfirm,
-	})
+	}, d.hub)
+
+	releasePrompter(d, p, err)
+
 	if err != nil {
 		return nil, err
 	}

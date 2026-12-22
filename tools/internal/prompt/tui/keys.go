@@ -53,6 +53,8 @@ func (a *app) dispatch(k tea.KeyMsg) tea.Cmd {
 		return a.keyInput(k)
 	case a.cur.kind == kindBoard:
 		a.keyBoard(k)
+	case a.cur.kind == kindTree:
+		a.keyTree(k)
 	case a.cur.focus:
 		a.keyPeek(k)
 	default:
@@ -174,7 +176,7 @@ func (a *app) answerConfirm(yes bool) {
 func (a *app) submitList() {
 	s := a.cur
 	switch s.kind {
-	case kindInput, kindBoard, kindPage:
+	case kindInput, kindBoard, kindPage, kindTree:
 	case kindConfirm:
 		a.answerConfirm(s.cursor == 0)
 	case kindSelect:

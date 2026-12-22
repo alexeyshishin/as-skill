@@ -24,6 +24,7 @@ type addOpts struct {
 	yes         bool
 	dryRun      bool
 	help        bool
+	presetMode  string
 }
 
 type listValue struct{ p *[]string }

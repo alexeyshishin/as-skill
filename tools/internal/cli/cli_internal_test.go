@@ -139,7 +139,7 @@ func TestMainBareInvocationUsageOnStderr(t *testing.T) {
 	iosBufs := iostreams.Test()
 	ios, out, errb := iosBufs.IO, iosBufs.Out, iosBufs.Err
 
-	err := Main(nil, ios)
+	err := Dispatch(nil, Deps{IO: ios, Interactive: func() bool { return false }})
 	if err == nil || err.Error() != "no command given" {
 		t.Fatalf("err = %v", err)
 	}

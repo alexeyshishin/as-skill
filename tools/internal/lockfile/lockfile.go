@@ -56,7 +56,8 @@ type Entry struct {
 }
 
 type Lockfile struct {
-	Entries []Entry `json:"entries"`
+	Entries []Entry  `json:"entries"`
+	Ignores []string `json:"ignores,omitempty"`
 }
 
 const (
@@ -118,6 +119,34 @@ func migrateCoreSkillKind(lf *Lockfile) {
 			lf.Entries[i].Kind = KindSkills
 		}
 	}
+}
+
+func (e Entry) clone() Entry {
+	e.Platforms = slices.Clone(e.Platforms)
+	e.Items = slices.Clone(e.Items)
+
+	return e
+}
+
+func (lf *Lockfile) Clone() *Lockfile {
+	out := &Lockfile{Entries: make([]Entry, len(lf.Entries)), Ignores: slices.Clone(lf.Ignores)}
+	for i := range lf.Entries {
+		out.Entries[i] = lf.Entries[i].clone()
+	}
+
+	return out
+}
+
+func (lf *Lockfile) RecordIgnores(entries []string) {
+	for _, e := range entries {
+		if !slices.Contains(lf.Ignores, e) {
+			lf.Ignores = append(lf.Ignores, e)
+		}
+	}
+}
+
+func (lf *Lockfile) ForgetIgnores(entries []string) {
+	lf.Ignores = slices.DeleteFunc(lf.Ignores, func(e string) bool { return slices.Contains(entries, e) })
 }
 
 func (lf *Lockfile) Owns(target string) (Entry, bool) {
@@ -303,7 +332,7 @@ func (lf *Lockfile) Save(projectRoot string) error {
 		return err
 	}
 
-	out := &Lockfile{Entries: make([]Entry, len(lf.Entries))}
+	out := &Lockfile{Entries: make([]Entry, len(lf.Entries)), Ignores: lf.Ignores}
 	copy(out.Entries, lf.Entries)
 
 	for i := range out.Entries {

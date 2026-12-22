@@ -31,11 +31,12 @@ func fileExists(p string) bool {
 }
 
 type Manifest struct {
-	Name        string
-	Description string
-	RequiresEnv []string
-	RequiresBin []string
-	Targets     map[string]string
+	Name         string
+	Description  string
+	RequiresEnv  []string
+	RequiresBin  []string
+	SupportHooks []string `json:",omitempty"`
+	Targets      map[string]string
 }
 
 func unquote(raw string) string {
@@ -131,31 +132,42 @@ func parseManifestKey(m *Manifest, path string, lines []string, i int, trimmed s
 		m.Description = unquote(strings.TrimPrefix(trimmed, "description:"))
 
 		return i + 1, nil
-	case strings.HasPrefix(trimmed, "requires_env:"):
-		list, err := manifestList(path, lines, i, "requires_env")
-		if err != nil {
-			return 0, err
-		}
-
-		m.RequiresEnv = append(m.RequiresEnv, list.items...)
-
-		return list.next, nil
-	case strings.HasPrefix(trimmed, "requires_bin:"):
-		list, err := manifestList(path, lines, i, "requires_bin")
-		if err != nil {
-			return 0, err
-		}
-
-		m.RequiresBin = append(m.RequiresBin, list.items...)
-
-		return list.next, nil
 	case strings.HasPrefix(trimmed, "targets:"):
 		return parseTargets(m, lines, i+1), nil
 	default:
-		key, _, _ := strings.Cut(trimmed, ":")
+		return parseManifestList(m, path, lines, i, trimmed)
+	}
+}
 
+func (m *Manifest) listField(key string) *[]string {
+	switch key {
+	case "requires_env":
+		return &m.RequiresEnv
+	case "requires_bin":
+		return &m.RequiresBin
+	case "support_hooks":
+		return &m.SupportHooks
+	}
+
+	return nil
+}
+
+func parseManifestList(m *Manifest, path string, lines []string, i int, trimmed string) (int, error) {
+	key, _, hasColon := strings.Cut(trimmed, ":")
+
+	dst := m.listField(key)
+	if dst == nil || !hasColon {
 		return 0, fmt.Errorf("%s: unknown top-level key %q", path, key)
 	}
+
+	list, err := manifestList(path, lines, i, key)
+	if err != nil {
+		return 0, err
+	}
+
+	*dst = append(*dst, list.items...)
+
+	return list.next, nil
 }
 
 func parseTargets(m *Manifest, lines []string, i int) int {

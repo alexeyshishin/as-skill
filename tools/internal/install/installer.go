@@ -26,6 +26,7 @@ type Installer struct {
 	WillIgnore    map[string]bool
 
 	removed []string
+	onNote  func(Removal)
 }
 
 func (in *Installer) place(domain string, kind lockfile.Kind, name, src, dst string) (int, error) {

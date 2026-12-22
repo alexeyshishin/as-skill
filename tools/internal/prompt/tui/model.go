@@ -83,6 +83,10 @@ func (a *app) fit() {
 		a.scrollPage(0)
 
 		return
+	case kindTree:
+		s.off = scrollOff(s.off, s.cursor, len(s.tree.nodes), a.treeListRows())
+
+		return
 	case kindInput, kindMulti, kindSelect, kindConfirm:
 	}
 

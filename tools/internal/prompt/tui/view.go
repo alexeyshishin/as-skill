@@ -50,13 +50,21 @@ func (a *app) width() int {
 
 func (a *app) descLines() []string {
 	s := a.cur
-	if s == nil || strings.TrimSpace(s.desc) == "" {
+	if s == nil || (strings.TrimSpace(s.desc) == "" && s.notice == "") {
 		return nil
 	}
 
 	limit := max(a.width()-marginCols, minDescWidth)
 
 	var out []string
+
+	if s.notice != "" {
+		for _, part := range strings.Split(ansi.Wrap(s.notice, limit, ""), "\n") {
+			out = append(out, margin+a.th.tone(prompt.ToneBad).Render(part))
+		}
+
+		out = append(out, "")
+	}
 
 	for _, line := range strings.Split(s.desc, "\n") {
 		if m := keyedLine.FindStringSubmatch(line); m != nil {
@@ -273,6 +281,12 @@ func (a *app) hints() [][2]string {
 		return [][2]string{move, {"→/enter", "open"}, {"←/esc", "back"}, {"q", "quit"}}
 	}
 
+	return a.kindHints(move, back)
+}
+
+func (a *app) kindHints(move, back [2]string) [][2]string {
+	s := a.cur
+
 	switch s.kind {
 	case kindBoard:
 		return a.boardHints()
@@ -289,6 +303,8 @@ func (a *app) hints() [][2]string {
 		return a.multiHints(move, back)
 	case kindConfirm:
 		return s.confirmHints(back)
+	case kindTree:
+		return a.treeHints(back)
 	case kindSelect:
 	}
 
@@ -473,6 +489,10 @@ func (a *app) body() []string {
 	s := a.cur
 	if s.kind == kindInput {
 		return a.inputBody()
+	}
+
+	if s.kind == kindTree {
+		return a.treeBody()
 	}
 
 	if s.toggle != nil {

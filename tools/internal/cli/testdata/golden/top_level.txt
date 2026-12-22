@@ -4,6 +4,8 @@
 as-skill — add as-skill domains and skills to a project's platform dirs (default .claude/)
 
 Usage:
+  as-skill                               in a terminal: menu (add from a preset or by
+                                         domain, doctor, remove)
   as-skill add <name...> -p <path> -y   add domains and/or skills (symlinks by default);
                                          a name is a domain, else a skill; `all` = every domain
   as-skill remove <name...> -p <path> -y
@@ -42,6 +44,8 @@ no command given
 as-skill — add as-skill domains and skills to a project's platform dirs (default .claude/)
 
 Usage:
+  as-skill                               in a terminal: menu (add from a preset or by
+                                         domain, doctor, remove)
   as-skill add <name...> -p <path> -y   add domains and/or skills (symlinks by default);
                                          a name is a domain, else a skill; `all` = every domain
   as-skill remove <name...> -p <path> -y
@@ -80,6 +84,8 @@ Examples:
 as-skill — add as-skill domains and skills to a project's platform dirs (default .claude/)
 
 Usage:
+  as-skill                               in a terminal: menu (add from a preset or by
+                                         domain, doctor, remove)
   as-skill add <name...> -p <path> -y   add domains and/or skills (symlinks by default);
                                          a name is a domain, else a skill; `all` = every domain
   as-skill remove <name...> -p <path> -y
@@ -119,6 +125,8 @@ ok
 as-skill — add as-skill domains and skills to a project's platform dirs (default .claude/)
 
 Usage:
+  as-skill                               in a terminal: menu (add from a preset or by
+                                         domain, doctor, remove)
   as-skill add <name...> -p <path> -y   add domains and/or skills (symlinks by default);
                                          a name is a domain, else a skill; `all` = every domain
   as-skill remove <name...> -p <path> -y
@@ -157,6 +165,8 @@ Examples:
 as-skill — add as-skill domains and skills to a project's platform dirs (default .claude/)
 
 Usage:
+  as-skill                               in a terminal: menu (add from a preset or by
+                                         domain, doctor, remove)
   as-skill add <name...> -p <path> -y   add domains and/or skills (symlinks by default);
                                          a name is a domain, else a skill; `all` = every domain
   as-skill remove <name...> -p <path> -y
@@ -196,6 +206,8 @@ ok
 as-skill — add as-skill domains and skills to a project's platform dirs (default .claude/)
 
 Usage:
+  as-skill                               in a terminal: menu (add from a preset or by
+                                         domain, doctor, remove)
   as-skill add <name...> -p <path> -y   add domains and/or skills (symlinks by default);
                                          a name is a domain, else a skill; `all` = every domain
   as-skill remove <name...> -p <path> -y
@@ -235,6 +247,8 @@ Examples:
 as-skill — add as-skill domains and skills to a project's platform dirs (default .claude/)
 
 Usage:
+  as-skill                               in a terminal: menu (add from a preset or by
+                                         domain, doctor, remove)
   as-skill add <name...> -p <path> -y   add domains and/or skills (symlinks by default);
                                          a name is a domain, else a skill; `all` = every domain
   as-skill remove <name...> -p <path> -y
@@ -273,6 +287,8 @@ unknown command "frobnicate"
 as-skill — add as-skill domains and skills to a project's platform dirs (default .claude/)
 
 Usage:
+  as-skill                               in a terminal: menu (add from a preset or by
+                                         domain, doctor, remove)
   as-skill add <name...> -p <path> -y   add domains and/or skills (symlinks by default);
                                          a name is a domain, else a skill; `all` = every domain
   as-skill remove <name...> -p <path> -y

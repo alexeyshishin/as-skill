@@ -40,7 +40,12 @@ func (a *app) pageRows() int {
 		return defaultRows
 	}
 
-	return max(a.h-pageChrome, minRows)
+	chrome := pageChrome
+	if a.cur != nil && a.cur.page != nil && a.cur.page.Toggle != nil && a.cur.page.Ask != "" {
+		chrome++
+	}
+
+	return max(a.h-chrome, minRows)
 }
 
 func (a *app) scrollPage(delta int) {
@@ -62,6 +67,10 @@ func (a *app) keyPage(k tea.KeyMsg) {
 		}
 	case "q":
 		a.finish(result{abort: true})
+	case "t":
+		if t := a.cur.page.Toggle; t != nil && a.cur.page.Ask != "" {
+			t.On = !t.On
+		}
 	default:
 		a.moveOnPage(key)
 	}
@@ -109,11 +118,27 @@ func (a *app) pageLines() []string {
 		lines = append(lines, "", margin+th.accent.Render(s.page.Ask+" [y/N]"))
 	}
 
+	if t := s.page.Toggle; t != nil && s.page.Ask != "" {
+		lines = append(lines, margin+th.dim.Render(toggleMark(t.On)+" "+t.Label))
+	}
+
 	return lines
+}
+
+func toggleMark(on bool) string {
+	if on {
+		return "●"
+	}
+
+	return "○"
 }
 
 func (a *app) pageHints() [][2]string {
 	out := [][2]string{{"↑↓/jk", "scroll"}, {"space/b", "page"}}
+	if a.cur.page.Toggle != nil && a.cur.page.Ask != "" {
+		out = append(out, [2]string{"t", ".gitignore"})
+	}
+
 	if a.cur.page.Ask != "" {
 		return append(out, [2]string{"y", "yes"}, [2]string{"n/enter/esc", "no"}, [2]string{"q", "quit"})
 	}
