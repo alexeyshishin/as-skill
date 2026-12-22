@@ -1,3 +1,13 @@
+---
+paths:
+  - "**/README*.md"
+  - "**/LICENSE*"
+  - "**/COPYING*"
+  - "**/NOTICE"
+  - "**/docs/architecture*.md"
+  - "**/docs/architecture/**"
+---
+
 # docs-conventions
 
 Conventions for README files, licenses and C4 architecture diagrams. Skills and agents in the `docs` domain reference this file as `docs-conventions`.
