@@ -50,18 +50,12 @@ func TestBudgetFollowsCheckboxes(t *testing.T) {
 	}
 }
 
-func TestDrawerTogglesAndFollowsCursor(t *testing.T) {
+func TestDrawerAutoOpensAndTabHoldsClose(t *testing.T) {
 	t.Parallel()
 
 	a := inspectApp(100, 30)
-	if v := plain(a); strings.Contains(v, "about alpha") || !strings.Contains(v, "tab inspect") {
-		t.Fatalf("closed:\n%s", v)
-	}
-
-	press(a, tabKey)
-
-	if v := plain(a); !strings.Contains(v, "│ about alpha") || strings.Contains(v, "first") {
-		t.Fatalf("open:\n%s", v)
+	if v := plain(a); !strings.Contains(v, "│ about alpha") || strings.Contains(v, "first") || !strings.Contains(v, "tab close") {
+		t.Fatalf("auto open:\n%s", v)
 	}
 
 	press(a, downKey)
@@ -70,28 +64,92 @@ func TestDrawerTogglesAndFollowsCursor(t *testing.T) {
 		t.Fatalf("cursor moved:\n%s", v)
 	}
 
-	press(a, escKey)
+	press(a, tabKey, upKey, downKey)
 
-	if v := plain(a); strings.Contains(v, "about beta") || len(a.reply) != 0 {
-		t.Fatalf("esc must close the drawer only:\n%s", v)
+	if v := plain(a); strings.Contains(v, "about") || !strings.Contains(v, "tab inspect") {
+		t.Fatalf("closed must hold:\n%s", v)
+	}
+
+	press(a, tea.WindowSizeMsg{Width: 120, Height: 30})
+
+	if v := plain(a); strings.Contains(v, "about") {
+		t.Fatalf("closed must hold after resize:\n%s", v)
+	}
+
+	press(a, tabKey)
+
+	if v := plain(a); !strings.Contains(v, "about beta") {
+		t.Fatalf("reopen:\n%s", v)
+	}
+}
+
+func TestDrawerKeysUnchangedWhenAutoOpen(t *testing.T) {
+	t.Parallel()
+
+	a := inspectApp(100, 30)
+	press(a, spaceKey)
+
+	if !a.cur.checked[0] || len(a.reply) != 0 {
+		t.Fatalf("space must toggle only: %v", a.cur.checked)
 	}
 
 	press(a, escKey)
 
 	if r, ok := a.outcome(); !ok || !r.back {
-		t.Fatalf("second esc result %+v", r)
+		t.Fatalf("one esc must go back, got %+v", r)
 	}
 }
 
-func TestDrawerReplacesListOnNarrowTerminal(t *testing.T) {
+func TestDrawerClosedChoiceSurvivesRevisit(t *testing.T) {
+	t.Parallel()
+
+	a := inspectApp(100, 30)
+	press(a, tabKey)
+
+	a.cur = &screen{kind: kindMulti, id: "domains", opts: a.cur.opts, checked: make([]bool, 2), msel: -1}
+	a.fit()
+
+	if a.drawerOpen() {
+		t.Fatal("closed choice lost on revisit")
+	}
+}
+
+func TestDrawerNarrowStaysManual(t *testing.T) {
 	t.Parallel()
 
 	a := inspectApp(36, 30)
+	if v := plain(a); strings.Contains(v, "about alpha") {
+		t.Fatalf("narrow must not auto-open:\n%s", v)
+	}
+
 	press(a, tabKey)
 
 	v := plain(a)
 	if !strings.Contains(v, "about alpha") || strings.Contains(v, "│") || strings.Contains(v, "beta") {
-		t.Fatalf("narrow:\n%s", v)
+		t.Fatalf("narrow manual:\n%s", v)
+	}
+
+	press(a, escKey)
+
+	if v := plain(a); strings.Contains(v, "about alpha") || len(a.reply) != 0 {
+		t.Fatalf("esc closes manual narrow drawer:\n%s", v)
+	}
+}
+
+func TestDrawerFollowsResize(t *testing.T) {
+	t.Parallel()
+
+	a := inspectApp(100, 30)
+	press(a, tea.WindowSizeMsg{Width: 36, Height: 30})
+
+	if a.drawerOpen() {
+		t.Fatal("must close when it no longer fits")
+	}
+
+	press(a, tea.WindowSizeMsg{Width: 100, Height: 30})
+
+	if !a.drawerOpen() {
+		t.Fatal("must reopen when it fits again")
 	}
 }
 
@@ -100,7 +158,6 @@ func TestDrawerClipsToHeight(t *testing.T) {
 
 	a := inspectApp(100, 13)
 	a.cur.opts[0].Drawer.Details = []prompt.Detail{{Text: strings.Repeat("line\n", 20)}}
-	press(a, tabKey)
 
 	v := plain(a)
 	if !strings.Contains(v, "more lines, enlarge the terminal") || len(strings.Split(v, "\n")) != 13 {

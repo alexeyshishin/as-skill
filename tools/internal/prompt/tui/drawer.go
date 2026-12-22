@@ -11,6 +11,12 @@ import (
 )
 
 const (
+	inspectAuto = iota
+	inspectOpen
+	inspectClosed
+)
+
+const (
 	minPanelWidth = 30
 	gutterCols    = 3
 	thousand      = 1000
@@ -29,15 +35,37 @@ func (s *screen) inspectable() bool {
 }
 
 func (a *app) drawerOpen() bool {
-	return a.inspect && a.cur != nil && a.cur.kind == kindMulti && a.cur.inspectable()
+	if a.cur == nil || a.cur.kind != kindMulti || !a.cur.inspectable() {
+		return false
+	}
+
+	switch a.inspect {
+	case inspectOpen:
+		return true
+	case inspectClosed:
+		return false
+	}
+
+	return a.drawerFits()
+}
+
+func (a *app) drawerFits() bool {
+	return a.width()-marginCols-a.compactWidth(true)-gutterCols >= minPanelWidth
 }
 
 func (a *app) toggleDrawer() {
 	s := a.cur
-	if s.kind == kindMulti && s.inspectable() {
-		a.inspect = !a.inspect
-		s.focus = false
+	if s.kind != kindMulti || !s.inspectable() {
+		return
 	}
+
+	if a.drawerOpen() {
+		a.inspect = inspectClosed
+	} else {
+		a.inspect = inspectOpen
+	}
+
+	s.focus = false
 }
 
 func formatTokens(n int) string {
@@ -214,15 +242,13 @@ func (a *app) panelLines(width int) []string {
 
 	th := &a.th
 	o := s.opts[s.cursor]
-	out := []string{a.panelTitle(o, width)}
+	rows := a.panelRows()
+	out, cut := a.drawerLines(o, width, rows, true)
 
-	if o.Drawer != nil {
-		for _, d := range o.Drawer.Details {
-			out = append(out, a.detailLines(d, width)...)
-		}
+	if cut || len(out) > rows {
+		out, _ = a.drawerLines(o, width, rows, false)
 	}
 
-	rows := a.rows()
 	if len(out) > rows {
 		more := "… " + strconv.Itoa(len(out)-rows+1) + " more lines, enlarge the terminal"
 		out = append(out[:rows-1], th.dim.Render(ansi.Truncate(more, width, "…")))
@@ -244,9 +270,38 @@ func (a *app) detailLines(d prompt.Detail, width int) []string {
 		out = append(out, "", th.dim.Render(ansi.Truncate(d.Title, width, "…")))
 	}
 
-	for _, part := range strings.Split(ansi.Wrap(d.Text, width, ""), "\n") {
+	for _, part := range strings.Split(ansi.Wrap(d.Text, min(width, maxTextWidth), ""), "\n") {
 		out = append(out, st.Render(part))
 	}
 
 	return out
+}
+
+func (a *app) panelRows() int {
+	extra := 2
+	if a.cur.budget != nil && a.cur.startTokens() > a.cur.budget.Limit {
+		extra--
+	}
+
+	if a.h <= 0 {
+		extra = 0
+	}
+
+	return a.rows() + extra
+}
+
+func (a *app) drawerLines(o prompt.Option, width, rows int, gap bool) ([]string, bool) {
+	out := []string{a.panelTitle(o, width)}
+	if o.Drawer == nil {
+		return out, false
+	}
+
+	for _, d := range o.Drawer.Details {
+		out = append(out, a.detailLines(d, width)...)
+	}
+
+	out = append(out, a.metaLines(o.Drawer, width, gap)...)
+	sec, cut := a.sectionLines(o.Drawer.Sections, width, rows-len(out), gap)
+
+	return append(out, sec...), cut
 }

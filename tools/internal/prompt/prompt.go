@@ -27,8 +27,20 @@ type Option struct {
 }
 
 type Drawer struct {
-	Details []Detail
-	Peeks   []Peek
+	Details  []Detail
+	Meta     string
+	Env      []Detail
+	Sections []Section
+	Peeks    []Peek
+}
+
+type Section struct {
+	Title, Strip string
+	Items        []Entry
+}
+
+type Entry struct {
+	Name, Note string
 }
 
 type Peek struct {

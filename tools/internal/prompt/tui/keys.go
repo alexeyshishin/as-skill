@@ -74,8 +74,8 @@ func (a *app) back() {
 		return
 	}
 
-	if a.drawerOpen() {
-		a.inspect = false
+	if a.drawerOpen() && !a.drawerFits() {
+		a.inspect = inspectClosed
 
 		return
 	}

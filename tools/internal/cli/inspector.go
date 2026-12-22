@@ -48,8 +48,11 @@ func (i *inspector) decorateDomains(p prompt.Prompter, opts []prompt.Option) {
 
 		opts[j].Weight = d.Total()
 		opts[j].Drawer = &prompt.Drawer{
-			Details: domainDetails(d),
-			Peeks:   append(peeks("agent", d.Agents), peeks("skill", d.Skills)...),
+			Details:  domainDetails(d),
+			Meta:     breakdown(d),
+			Env:      requirementDetails(d.Requires),
+			Sections: domainSections(d),
+			Peeks:    append(peeks("agent", d.Agents), peeks("skill", d.Skills)...),
 		}
 	}
 
@@ -93,11 +96,9 @@ func weighSkills(d *inspect.Domain, opts []prompt.Option) {
 		s := d.Skills[k]
 		opts[j].Weight = s.Tokens
 		opts[j].Drawer = &prompt.Drawer{
-			Details: []prompt.Detail{
-				{Text: s.Description},
-				{Title: "tokens at start", Text: fmt.Sprintf("~%d", s.Tokens)},
-			},
-			Peeks: peeks("skill", []inspect.Item{s}),
+			Details: []prompt.Detail{{Text: s.Description}},
+			Meta:    fmt.Sprintf("~%d tokens at start", s.Tokens),
+			Peeks:   peeks("skill", []inspect.Item{s}),
 		}
 	}
 }
@@ -117,14 +118,27 @@ func domainDetails(d *inspect.Domain) []prompt.Detail {
 		out = append(out, prompt.Detail{Title: "readme", Text: d.Readme})
 	}
 
-	out = append(out, prompt.Detail{Title: "tokens at start", Text: breakdown(d)})
+	return out
+}
 
-	out = append(out, requirementDetails(d.Requires)...)
-	out = appendNames(out, "agents", itemNames(d.Agents))
-	out = appendNames(out, "skills", itemNames(d.Skills))
-	out = appendNames(out, "hooks", hookNames(d.Hooks))
+func domainSections(d *inspect.Domain) []prompt.Section {
+	var out []prompt.Section
 
-	return appendNames(out, "rules", itemNames(d.Rules))
+	for _, c := range []struct {
+		title string
+		items []prompt.Entry
+	}{
+		{"agents", itemEntries(d.Agents)},
+		{"skills", itemEntries(d.Skills)},
+		{"hooks", hookEntries(d.Hooks)},
+		{"rules", itemEntries(d.Rules)},
+	} {
+		if len(c.items) > 0 {
+			out = append(out, prompt.Section{Title: c.title, Strip: d.Name, Items: c.items})
+		}
+	}
+
+	return out
 }
 
 func breakdown(d *inspect.Domain) string {
@@ -140,15 +154,15 @@ func breakdown(d *inspect.Domain) string {
 	}
 
 	if len(parts) == 0 {
-		return "~0"
+		return "~0 tokens at start"
 	}
 
-	return fmt.Sprintf("~%d: %s", d.Total(), strings.Join(parts, ", "))
+	return fmt.Sprintf("~%d tokens at start · %s", d.Total(), strings.Join(parts, " · "))
 }
 
 func requirementDetails(reqs []inspect.Requirement) []prompt.Detail {
 	if len(reqs) == 0 {
-		return []prompt.Detail{{Title: "environment", Text: "no requirements"}}
+		return []prompt.Detail{{Text: "no requirements"}}
 	}
 
 	out := make([]prompt.Detail, len(reqs))
@@ -165,37 +179,25 @@ func requirementDetails(reqs []inspect.Requirement) []prompt.Detail {
 		}
 	}
 
-	out[0].Title = "environment"
-
 	return out
 }
 
-func appendNames(out []prompt.Detail, kind string, names []string) []prompt.Detail {
-	if len(names) == 0 {
-		return out
-	}
-
-	title := fmt.Sprintf("%s (%d)", kind, len(names))
-
-	return append(out, prompt.Detail{Title: title, Text: strings.Join(names, ", ")})
-}
-
-func itemNames(items []inspect.Item) []string {
-	out := make([]string, len(items))
+func itemEntries(items []inspect.Item) []prompt.Entry {
+	out := make([]prompt.Entry, len(items))
 	for j, it := range items {
-		out[j] = it.Name
+		out[j] = prompt.Entry{Name: it.Name}
 		if it.OnDemand {
-			out[j] += " (on demand)"
+			out[j].Note = "on demand"
 		}
 	}
 
 	return out
 }
 
-func hookNames(hooks []inspect.Hook) []string {
-	out := make([]string, len(hooks))
+func hookEntries(hooks []inspect.Hook) []prompt.Entry {
+	out := make([]prompt.Entry, len(hooks))
 	for j, h := range hooks {
-		out[j] = h.Name + " (" + h.Event + ")"
+		out[j] = prompt.Entry{Name: h.Name, Note: h.Event}
 	}
 
 	return out

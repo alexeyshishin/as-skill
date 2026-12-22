@@ -52,7 +52,7 @@ func TestPeekNeedsDrawer(t *testing.T) {
 	t.Parallel()
 
 	a := peekApp(t, 100, 30)
-	press(a, typeRunes("p"))
+	press(a, tabKey, typeRunes("p"))
 
 	if a.cur.focus || a.cur.reader != nil {
 		t.Fatalf("peek without drawer:\n%s", plain(a))
@@ -63,8 +63,6 @@ func TestPeekOpensAgentAndSkill(t *testing.T) {
 	t.Parallel()
 
 	a := peekApp(t, 100, 30)
-	press(a, tabKey)
-
 	if v := plain(a); !strings.Contains(v, "alpha   → browse") || !strings.Contains(v, "→ peek") {
 		t.Fatalf("drawer hint:\n%s", v)
 	}
@@ -116,7 +114,7 @@ func TestPeekReaderSplitsWhenWide(t *testing.T) {
 	}
 
 	a := peekApp(t, 100, 30)
-	press(a, tabKey, rightKey, downKey, rightKey)
+	press(a, rightKey, downKey, rightKey)
 
 	if v := plain(a); strings.Count(row(v, "← alpha › skills › plan"), "│") != 2 || !strings.Contains(v, "planner") {
 		t.Fatalf("three columns:\n%s", v)
@@ -139,7 +137,7 @@ func TestPeekReaderScrolls(t *testing.T) {
 	t.Parallel()
 
 	a := peekApp(t, 80, 20)
-	press(a, tabKey, typeRunes("p"), enterKey)
+	press(a, typeRunes("p"), enterKey)
 
 	v := plain(a)
 	if !strings.Contains(v, "name: planner") || !strings.Contains(v, "item 0") || strings.Contains(v, "item 59") {
@@ -184,7 +182,7 @@ func TestPeekSingleItemAndReadError(t *testing.T) {
 	t.Parallel()
 
 	a := peekApp(t, 100, 30)
-	press(a, downKey, tabKey, typeRunes("p"))
+	press(a, downKey, typeRunes("p"))
 
 	if v := plain(a); a.cur.reader != nil || !strings.Contains(v, "✗ open ") {
 		t.Fatalf("missing file:\n%s", v)

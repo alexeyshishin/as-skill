@@ -12,7 +12,7 @@ type app struct {
 	pending []tea.KeyMsg
 	w, h    int
 	last    string
-	inspect bool
+	inspect int
 }
 
 const minMatchRows = 2
@@ -90,6 +90,8 @@ func (a *app) fit() {
 		a.layoutReader()
 	}
 
+	a.dropStaleFocus()
+
 	rows := a.rows()
 
 	s.off = scrollOff(s.off, s.cursor, len(s.opts), rows)
@@ -100,6 +102,12 @@ func (a *app) fit() {
 		} else {
 			s.moff = scrollOff(s.moff, s.msel, len(s.matches), mr)
 		}
+	}
+}
+
+func (a *app) dropStaleFocus() {
+	if a.cur.focus && !a.drawerOpen() {
+		a.cur.focus = false
 	}
 }
 
