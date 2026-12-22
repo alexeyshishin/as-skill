@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/alexeyshishin/as-skill/tools/internal/frontmatter"
@@ -37,6 +38,24 @@ type Manifest struct {
 	Targets     map[string]string
 }
 
+func unquote(raw string) string {
+	s := strings.TrimSpace(raw)
+	if len(s) < 2 || s[0] != s[len(s)-1] {
+		return s
+	}
+
+	switch s[0] {
+	case '"':
+		if u, err := strconv.Unquote(s); err == nil {
+			return u
+		}
+	case '\'':
+		return strings.ReplaceAll(s[1:len(s)-1], "''", "'")
+	}
+
+	return s
+}
+
 type manifestItems struct {
 	items []string
 	next  int
@@ -62,7 +81,7 @@ func manifestList(path string, lines []string, i int, key string) (manifestItems
 			break
 		}
 
-		out = append(out, strings.TrimSpace(strings.TrimPrefix(t, "- ")))
+		out = append(out, unquote(strings.TrimPrefix(t, "- ")))
 		i++
 	}
 
@@ -105,11 +124,11 @@ func ParseManifest(path string) (*Manifest, error) {
 func parseManifestKey(m *Manifest, path string, lines []string, i int, trimmed string) (int, error) {
 	switch {
 	case strings.HasPrefix(trimmed, "name:"):
-		m.Name = strings.TrimSpace(strings.TrimPrefix(trimmed, "name:"))
+		m.Name = unquote(strings.TrimPrefix(trimmed, "name:"))
 
 		return i + 1, nil
 	case strings.HasPrefix(trimmed, "description:"):
-		m.Description = strings.TrimSpace(strings.TrimPrefix(trimmed, "description:"))
+		m.Description = unquote(strings.TrimPrefix(trimmed, "description:"))
 
 		return i + 1, nil
 	case strings.HasPrefix(trimmed, "requires_env:"):
@@ -156,7 +175,7 @@ func parseTargets(m *Manifest, lines []string, i int) int {
 
 		key, val, ok := strings.Cut(t, ":")
 		if ok {
-			m.Targets[strings.TrimSpace(key)] = strings.TrimSpace(val)
+			m.Targets[strings.TrimSpace(key)] = unquote(val)
 		}
 
 		i++

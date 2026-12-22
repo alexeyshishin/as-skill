@@ -3,7 +3,7 @@
 # No requirements from the environment.
 
 name: code
-description: Dev loop: plan, build, review, debug.
+description: "Dev loop: plan, build, review, debug."
 
 requires_env: []
 

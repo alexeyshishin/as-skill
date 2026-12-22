@@ -13,7 +13,7 @@ syn:list-no-dash	ERR <path>: unknown top-level key "A"
 syn:missing-name	ERR <path>: missing top-level "name:"
 syn:name-only	{"Name":"x","Description":"","RequiresEnv":null,"RequiresBin":null,"Targets":{}}
 syn:nested-target	{"Name":"x","Description":"","RequiresEnv":null,"RequiresBin":null,"Targets":{"deep":"v","rules":""}}
-syn:quoted	{"Name":"\"x\"","Description":"'it''s'","RequiresEnv":null,"RequiresBin":null,"Targets":{"rules":"\"${CLAUDE_HOME}/rules\""}}
+syn:quoted	{"Name":"x","Description":"it's","RequiresEnv":null,"RequiresBin":null,"Targets":{"rules":"${CLAUDE_HOME}/rules"}}
 syn:tab-targets	{"Name":"x","Description":"","RequiresEnv":null,"RequiresBin":null,"Targets":{"rules":"r"}}
 syn:targets-blank	{"Name":"x","Description":"","RequiresEnv":null,"RequiresBin":null,"Targets":{"rules":"r","skills":"s"}}
 syn:targets-nocolon	{"Name":"x","Description":"","RequiresEnv":null,"RequiresBin":null,"Targets":{"rules":"r"}}

@@ -120,7 +120,7 @@ func parsePreset(path string) (Preset, error) {
 
 func (p *Preset) parseKey(path string, lines []string, i int) (int, error) {
 	key, val, _ := strings.Cut(strings.TrimSpace(lines[i]), ":")
-	val = strings.TrimSpace(val)
+	val = unquote(val)
 
 	switch key {
 	case "name":
