@@ -40,7 +40,7 @@ func TestInspectorBudgets(t *testing.T) {
 	weights := map[string]int{}
 
 	for _, o := range opts {
-		if len(o.Details) == 0 {
+		if o.Drawer == nil || len(o.Drawer.Details) == 0 {
 			t.Fatalf("%s: no details", o.Value)
 		}
 

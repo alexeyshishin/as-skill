@@ -16,6 +16,7 @@ const bytesPerToken = 4
 
 type Item struct {
 	Name, Description string
+	Path              string
 	Tokens            int
 	OnDemand          bool
 }
@@ -110,9 +111,14 @@ func (s Source) skills(domain string) ([]Item, error) {
 		return nil, err
 	}
 
+	dir := harness.KindDir(s.Harness, domain, lockfile.KindSkills)
+
 	out := make([]Item, len(infos))
 	for i, sk := range infos {
-		out[i] = Item{Name: sk.Name, Description: sk.Description, Tokens: Tokens(len(sk.Name) + len(sk.Description))}
+		out[i] = Item{
+			Name: sk.Name, Description: sk.Description, Path: filepath.Join(dir, sk.Name, "SKILL.md"),
+			Tokens: Tokens(len(sk.Name) + len(sk.Description)),
+		}
 	}
 
 	return out, nil
@@ -194,7 +200,7 @@ func agents(dir string) ([]Item, error) {
 			return nil, err
 		}
 
-		it := Item{Name: strings.TrimSuffix(filepath.Base(p), ".md")}
+		it := Item{Name: strings.TrimSuffix(filepath.Base(p), ".md"), Path: p}
 
 		if doc, err := frontmatter.Parse(data); err == nil {
 			desc, _ := doc.String("description")

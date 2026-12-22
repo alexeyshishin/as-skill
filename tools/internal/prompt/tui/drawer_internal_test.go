@@ -12,8 +12,8 @@ import (
 
 func inspectApp(w, h int) *app {
 	opts := []prompt.Option{
-		{Value: "alpha", Label: "alpha", Hint: "first", Weight: 9000, Details: []prompt.Detail{{Text: "about alpha"}}},
-		{Value: "beta", Label: "beta", Weight: 6000, Details: []prompt.Detail{{Title: "env", Text: "about beta"}}},
+		{Value: "alpha", Label: "alpha", Hint: "first", Weight: 9000, Drawer: &prompt.Drawer{Details: []prompt.Detail{{Text: "about alpha"}}}},
+		{Value: "beta", Label: "beta", Weight: 6000, Drawer: &prompt.Drawer{Details: []prompt.Detail{{Title: "env", Text: "about beta"}}}},
 	}
 	s := &screen{
 		kind: kindMulti, id: "domains", title: "Domains", opts: opts, checked: make([]bool, len(opts)),
@@ -99,7 +99,7 @@ func TestDrawerClipsToHeight(t *testing.T) {
 	t.Parallel()
 
 	a := inspectApp(100, 13)
-	a.cur.opts[0].Details = []prompt.Detail{{Text: strings.Repeat("line\n", 20)}}
+	a.cur.opts[0].Drawer.Details = []prompt.Detail{{Text: strings.Repeat("line\n", 20)}}
 	press(a, tabKey)
 
 	v := plain(a)

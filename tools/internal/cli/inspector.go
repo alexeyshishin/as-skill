@@ -39,12 +39,18 @@ func (i *inspector) decorateDomains(p prompt.Prompter, opts []prompt.Option) {
 	for j := range opts {
 		d, err := i.domain(opts[j].Value)
 		if err != nil {
-			opts[j].Details = []prompt.Detail{{Title: "unreadable", Text: err.Error(), Tone: prompt.ToneWarn}}
+			opts[j].Drawer = &prompt.Drawer{
+				Details: []prompt.Detail{{Title: "unreadable", Text: err.Error(), Tone: prompt.ToneWarn}},
+			}
 
 			continue
 		}
 
-		opts[j].Weight, opts[j].Details = d.Total(), domainDetails(d)
+		opts[j].Weight = d.Total()
+		opts[j].Drawer = &prompt.Drawer{
+			Details: domainDetails(d),
+			Peeks:   append(peeks("agent", d.Agents), peeks("skill", d.Skills)...),
+		}
 	}
 
 	prompt.SetBudget(p, "domains", prompt.Budget{Limit: tokenLimit})
@@ -86,11 +92,23 @@ func weighSkills(d *inspect.Domain, opts []prompt.Option) {
 
 		s := d.Skills[k]
 		opts[j].Weight = s.Tokens
-		opts[j].Details = []prompt.Detail{
-			{Text: s.Description},
-			{Title: "tokens at start", Text: fmt.Sprintf("~%d", s.Tokens)},
+		opts[j].Drawer = &prompt.Drawer{
+			Details: []prompt.Detail{
+				{Text: s.Description},
+				{Title: "tokens at start", Text: fmt.Sprintf("~%d", s.Tokens)},
+			},
+			Peeks: peeks("skill", []inspect.Item{s}),
 		}
 	}
+}
+
+func peeks(group string, items []inspect.Item) []prompt.Peek {
+	out := make([]prompt.Peek, len(items))
+	for j, it := range items {
+		out[j] = prompt.Peek{Group: group, Name: it.Name, Path: it.Path}
+	}
+
+	return out
 }
 
 func domainDetails(d *inspect.Domain) []prompt.Detail {

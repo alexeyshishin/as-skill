@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/alexeyshishin/as-skill/tools/internal/prompt"
@@ -19,7 +20,7 @@ const (
 
 func (s *screen) inspectable() bool {
 	for _, o := range s.opts {
-		if len(o.Details) > 0 {
+		if o.Drawer != nil {
 			return true
 		}
 	}
@@ -35,6 +36,7 @@ func (a *app) toggleDrawer() {
 	s := a.cur
 	if s.kind == kindMulti && s.inspectable() {
 		a.inspect = !a.inspect
+		s.focus = false
 	}
 }
 
@@ -97,7 +99,7 @@ func (a *app) budgetWarning() string {
 }
 
 func (a *app) drawerBody() []string {
-	leftW := a.compactWidth()
+	leftW := a.compactWidth(true)
 	panelW := a.width() - marginCols - leftW - gutterCols
 
 	if panelW < minPanelWidth {
@@ -109,34 +111,57 @@ func (a *app) drawerBody() []string {
 		return out
 	}
 
-	left := a.compactList(leftW)
+	left := a.compactList(leftW, true)
 	panel := a.panelLines(panelW)
-	gutter := " " + a.th.rule.Render("│") + " "
 
-	out := make([]string, max(len(left), len(panel)))
-	for i := range out {
-		cell, side := "", ""
-		if i < len(left) {
-			cell = ansi.Truncate(left[i], leftW+len(margin), "")
+	edge := a.th.rule
+	if a.cur.focus {
+		edge = a.th.accent
+	}
+
+	return joinColumns(column{lines: left, width: leftW + len(margin)}, column{lines: panel, edge: edge})
+}
+
+type column struct {
+	lines []string
+	width int
+	edge  lipgloss.Style
+}
+
+func joinColumns(first column, rest ...column) []string {
+	out := first.lines
+	width := first.width
+
+	for n := range rest {
+		c := &rest[n]
+		gutter := " " + c.edge.Render("│") + " "
+		joined := make([]string, max(len(out), len(c.lines)))
+
+		for i := range joined {
+			cell, side := "", ""
+			if i < len(out) {
+				cell = ansi.Truncate(out[i], width, "")
+			}
+
+			if i < len(c.lines) {
+				side = c.lines[i]
+			}
+
+			joined[i] = cell + strings.Repeat(" ", max(width-ansi.StringWidth(cell), 0)) + gutter + side
 		}
 
-		if i < len(panel) {
-			side = panel[i]
-		}
-
-		pad := max(leftW+len(margin)-ansi.StringWidth(cell), 0)
-		out[i] = cell + strings.Repeat(" ", pad) + gutter + side
+		out, width = joined, width+gutterCols+c.width
 	}
 
 	return out
 }
 
-func (a *app) compactWidth() int {
+func (a *app) compactWidth(tags bool) int {
 	labelW, tagW := 0, 0
 
 	for _, o := range a.cur.opts {
 		labelW = max(labelW, ansi.StringWidth(o.Label))
-		if o.Tag != "" {
+		if tags && o.Tag != "" {
 			tagW = max(tagW, ansi.StringWidth(o.Tag)+tagPad)
 		}
 	}
@@ -144,11 +169,15 @@ func (a *app) compactWidth() int {
 	return leadCols + markCols + min(labelW, maxLabel) + tagW
 }
 
-func (a *app) compactList(width int) []string {
+func (a *app) compactList(width int, tags bool) []string {
 	s := a.cur
 
 	narrow := *a
 	narrow.w = width + marginCols
+
+	if s.focus || s.reader != nil {
+		narrow.th = a.th.dimmed()
+	}
 
 	sp := window(len(s.opts), s.off, a.rows())
 
@@ -156,9 +185,14 @@ func (a *app) compactList(width int) []string {
 
 	for i := sp.start; i < sp.end; i++ {
 		o := s.opts[i]
-		mark, markSt := multiMark(s, i, &a.th)
+		mark, markSt := multiMark(s, i, &narrow.th)
 
-		out = append(out, narrow.row(i == s.cursor, mark, markSt, o.Label, "", o.Tag, o.Tone, maxLabel))
+		tag := o.Tag
+		if !tags {
+			tag = ""
+		}
+
+		out = append(out, narrow.row(i == s.cursor, mark, markSt, o.Label, "", tag, o.Tone, maxLabel))
 	}
 
 	if sp.hidden > 0 {
@@ -174,12 +208,18 @@ func (a *app) panelLines(width int) []string {
 		return nil
 	}
 
+	if s.focus {
+		return a.peekLines(width)
+	}
+
 	th := &a.th
 	o := s.opts[s.cursor]
-	out := []string{th.bold.Render(ansi.Truncate(o.Label, width, "…"))}
+	out := []string{a.panelTitle(o, width)}
 
-	for _, d := range o.Details {
-		out = append(out, a.detailLines(d, width)...)
+	if o.Drawer != nil {
+		for _, d := range o.Drawer.Details {
+			out = append(out, a.detailLines(d, width)...)
+		}
 	}
 
 	rows := a.rows()

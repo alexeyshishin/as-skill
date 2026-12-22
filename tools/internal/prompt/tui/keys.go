@@ -16,7 +16,15 @@ func (a *app) key(k tea.KeyMsg) tea.Cmd {
 		a.goBack()
 
 		return nil
-	case "esc":
+	}
+
+	if s.reader != nil {
+		a.keyReader(k)
+
+		return nil
+	}
+
+	if k.String() == "esc" {
 		if s.open {
 			s.hideMatches()
 
@@ -29,11 +37,21 @@ func (a *app) key(k tea.KeyMsg) tea.Cmd {
 	}
 
 	s.err = ""
-	if s.kind == kindInput {
+
+	return a.dispatch(k)
+}
+
+func (a *app) dispatch(k tea.KeyMsg) tea.Cmd {
+	switch {
+	case a.cur.kind == kindInput:
 		return a.keyInput(k)
+	case a.cur.focus:
+		a.keyPeek(k)
+	default:
+		a.keyList(k)
 	}
 
-	return a.keyList(k)
+	return nil
 }
 
 func (a *app) goBack() {
@@ -42,6 +60,12 @@ func (a *app) goBack() {
 }
 
 func (a *app) back() {
+	if a.cur.focus {
+		a.cur.focus = false
+
+		return
+	}
+
 	if a.drawerOpen() {
 		a.inspect = false
 
@@ -61,14 +85,14 @@ func (a *app) move(delta int) {
 	s.off = scrollOff(s.off, s.cursor, len(s.opts), a.rows())
 }
 
-func (a *app) keyList(k tea.KeyMsg) tea.Cmd {
+func (a *app) keyList(k tea.KeyMsg) {
 	switch k.String() {
 	case "up", "k":
 		a.move(-1)
 	case "down", "j":
 		a.move(1)
-	case "tab":
-		a.toggleDrawer()
+	case "tab", "p", "right", "l":
+		a.drawerKey(k.String())
 	case "backspace":
 		a.back()
 	case "q":
@@ -82,8 +106,16 @@ func (a *app) keyList(k tea.KeyMsg) tea.Cmd {
 	case "y", "n":
 		a.answerConfirm(k.String() == "y")
 	}
+}
 
-	return nil
+func (a *app) drawerKey(key string) {
+	if key == "tab" {
+		a.toggleDrawer()
+
+		return
+	}
+
+	a.peek()
 }
 
 func (a *app) toggleCurrent() {

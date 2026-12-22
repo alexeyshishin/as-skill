@@ -244,10 +244,34 @@ func window(total, off, rows int) span {
 	return span{start: start, end: start + w, hidden: total - w}
 }
 
+func (a *app) multiHints(move, back [2]string) [][2]string {
+	s := a.cur
+	h := [][2]string{move, {"space", "toggle"}}
+
+	switch {
+	case a.drawerOpen():
+		h = append(h, [2]string{"tab", "close"}, [2]string{"→", "peek"})
+	case s.inspectable():
+		h = append(h, [2]string{"a", "all"}, [2]string{"tab", "inspect"})
+	default:
+		h = append(h, [2]string{"a", "all"})
+	}
+
+	return append(h, [2]string{"enter", "confirm"}, back, [2]string{"q", "quit"})
+}
+
 func (a *app) hints() [][2]string {
 	s := a.cur
 	move := [2]string{"↑↓/jk", "move"}
 	back := [2]string{"esc", "back"}
+
+	if s.reader != nil {
+		return [][2]string{{"↑↓/jk", "scroll"}, {"space/b", "page"}, {"g/G", "ends"}, {"←/esc", "back"}, {"q", "quit"}}
+	}
+
+	if s.focus {
+		return [][2]string{move, {"→/enter", "open"}, {"←/esc", "back"}, {"q", "quit"}}
+	}
 
 	switch s.kind {
 	case kindInput:
@@ -258,12 +282,7 @@ func (a *app) hints() [][2]string {
 
 		return append(h, back, [2]string{"ctrl+c", "quit"})
 	case kindMulti:
-		h := [][2]string{move, {"space", "toggle"}, {"a", "all"}}
-		if s.inspectable() {
-			h = append(h, [2]string{"tab", "inspect"})
-		}
-
-		return append(h, [2]string{"enter", "confirm"}, back, [2]string{"q", "quit"})
+		return a.multiHints(move, back)
 	case kindConfirm:
 		h := [][2]string{{"y", "yes"}, {"n", "no"}}
 		if s.toggle != nil {
@@ -339,7 +358,13 @@ func (a *app) render() string {
 	w := a.width()
 	s := a.cur
 
-	lines := a.screenLines()
+	var lines []string
+	if s != nil && s.reader != nil && !a.splitFits() {
+		lines = a.readerLines()
+	} else {
+		lines = a.screenLines()
+	}
+
 	for i, l := range lines {
 		lines[i] = ansi.Truncate(l, w, "")
 	}
@@ -432,6 +457,10 @@ func (a *app) body() []string {
 
 	if s.toggle != nil {
 		return append(a.toggleBody(), a.optionBody()...)
+	}
+
+	if s.reader != nil {
+		return a.splitBody()
 	}
 
 	if a.drawerOpen() {

@@ -22,7 +22,16 @@ type Option struct {
 	Selected     bool
 	Tone         Tone
 	Weight       int
-	Details      []Detail
+	Drawer       *Drawer
+}
+
+type Drawer struct {
+	Details []Detail
+	Peeks   []Peek
+}
+
+type Peek struct {
+	Group, Name, Path string
 }
 
 type Detail struct {

@@ -57,6 +57,9 @@ type screen struct {
 	err      string
 	toggle   *prompt.Toggle
 	budget   *prompt.Budget
+	focus    bool
+	pick     int
+	reader   *reader
 }
 
 type showMsg struct {

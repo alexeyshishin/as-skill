@@ -70,6 +70,10 @@ func (a *app) fit() {
 		return
 	}
 
+	if s.reader != nil {
+		a.layoutReader()
+	}
+
 	rows := a.rows()
 
 	s.off = scrollOff(s.off, s.cursor, len(s.opts), rows)
