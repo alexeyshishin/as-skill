@@ -77,7 +77,7 @@ also drops their registrations from the project's `.claude/settings.json` (only
 entries pointing at the hook files it just removed; `settings.local.json` is
 never touched). Both modes write to the same
 per-project `<project>/.as-skill/lock.json` (platform-neutral; a legacy
-`.claude/skills-lock.json` moves there on the next `add`/`remove`), so `status`/`doctor` can tell
+`.claude/skills-lock.json` moves there on the next `add`/`remove`), so `doctor` can tell
 owned-vs-foreign and mode apart even when a project mixes the two across runs.
 
 - `${CLAUDE_HOME}` in every manifest resolves to `<project>/.claude/`, where
@@ -96,7 +96,7 @@ If a domain's `requires_env` isn't satisfied, an explicit `as-skill add
 instead skips it with a warning and installs the rest. No domain currently
 declares a `requires_env` or `requires_bin` gate.
 
-Other verbs: `as-skill list [domains|skills|platforms]` (marks installed), `as-skill doctor` (status table + checks). The hidden `--harness-root` flag still works (`hooks enable|disable` refuse a `$HOME` project like `add`/`remove`). Harness checkout is auto-resolved (`--harness-root` → cwd walk-up → binary's real path), so a binary built here works from any project.
+Other verbs: `as-skill list [domains|skills|platforms]` (marks installed), `as-skill doctor` (status table + checks; `--tui` — interactive table: `d` diff, `r` re-render or re-copy a STALE/DRIFTED row, `f` remove a redundant duplicate skill; needs a terminal). The hidden `--harness-root` flag still works (`hooks enable|disable` refuse a `$HOME` project like `add`/`remove`). Harness checkout is auto-resolved (`--harness-root` → cwd walk-up → binary's real path), so a binary built here works from any project.
 
 `code` is a separate case: it's a portable dev-loop harness meant to be installed
 into *other* projects, not just this repo's own `.claude/`. From a clone of this
