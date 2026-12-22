@@ -4,7 +4,7 @@ description: >
   Read-only reviewer of a finished change against its plan. Reports ship/rework
   with severity-tagged findings (path:line — SEVERITY: problem. fix.). Use from
   code-review after code-build. Does not fix.
-model: claude-opus-4-8
+model: claude-opus-5-5
 effort: high
 ---
 

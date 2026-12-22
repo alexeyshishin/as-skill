@@ -23,3 +23,9 @@ run the code-review skill with `<slug>`
 3. **Report** the reviewer's verdict + findings verbatim, plus `spawn_mode: parallel|sequential|inline`.
 4. If `verdict: rework` — the findings ARE the input to a code-build retry. Do not
    auto-fix here; hand them back and let the user decide.
+5. **Memory Bank** — only when the task is fully done: plan steps and acceptance criteria met,
+   the project's pre-completion checks run green and quoted, `verdict: ship`, no open blockers
+   or `status: blocked`. Then one writer (you, or one agent told that `.memory-bank/` is in its
+   scope) records it through the `memory-bank` skill, applying its suggestions without asking:
+   architecture decisions, API contracts and schemas, conventions, stack changes, task status.
+   Nothing to record → answer `NO_MEMORY_UPDATE` with a one-line reason.

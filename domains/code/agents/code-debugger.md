@@ -5,7 +5,7 @@ description: >
   hypotheses, isolates with evidence, applies the minimal fix. Use from code-debug
   when a test fails, code-build reports blocked, or something stopped working.
   Does not design features.
-model: claude-opus-4-8
+model: claude-opus-5-5
 effort: high
 ---
 
