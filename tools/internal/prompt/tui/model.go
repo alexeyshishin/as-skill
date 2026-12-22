@@ -12,6 +12,7 @@ type app struct {
 	pending []tea.KeyMsg
 	w, h    int
 	last    string
+	inspect bool
 }
 
 const minMatchRows = 2

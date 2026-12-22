@@ -56,6 +56,7 @@ type screen struct {
 	moff     int
 	err      string
 	toggle   *prompt.Toggle
+	budget   *prompt.Budget
 }
 
 type showMsg struct {
@@ -71,6 +72,8 @@ type tuiPrompter struct {
 	exited chan struct{}
 	runErr error
 	crumbs []crumb
+
+	budgets map[string]prompt.Budget
 }
 
 func New() prompt.Prompter { return &tuiPrompter{out: os.Stderr} }
@@ -118,6 +121,14 @@ func (p *tuiPrompter) Close() error {
 	p.crumbs = nil
 
 	return nil
+}
+
+func (p *tuiPrompter) SetBudget(id string, b prompt.Budget) {
+	if p.budgets == nil {
+		p.budgets = map[string]prompt.Budget{}
+	}
+
+	p.budgets[id] = b
 }
 
 func (p *tuiPrompter) truncate(id string) {
@@ -219,6 +230,10 @@ func (p *tuiPrompter) multi(
 		kind: kindMulti, id: id, title: title, opts: opts, vMulti: validate,
 		pre: optional, checked: make([]bool, len(opts)),
 	}
+	if b, ok := p.budgets[id]; ok {
+		s.budget = &b
+	}
+
 	for i, o := range opts {
 		s.checked[i] = o.Selected
 		if o.Selected {

@@ -1,6 +1,8 @@
 #!/bin/sh
 set -eu
 
+unset $(git rev-parse --local-env-vars)
+
 base=$(git merge-base HEAD origin/main)
 
 changed_go_files=$(git diff --name-only --diff-filter=ACMR "$base" HEAD -- '*.go')

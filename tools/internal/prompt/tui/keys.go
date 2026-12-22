@@ -23,7 +23,7 @@ func (a *app) key(k tea.KeyMsg) tea.Cmd {
 			return nil
 		}
 
-		a.goBack()
+		a.back()
 
 		return nil
 	}
@@ -39,6 +39,16 @@ func (a *app) key(k tea.KeyMsg) tea.Cmd {
 func (a *app) goBack() {
 	t := a.cur.toggle
 	a.finish(result{back: true, on: t != nil && t.On})
+}
+
+func (a *app) back() {
+	if a.drawerOpen() {
+		a.inspect = false
+
+		return
+	}
+
+	a.goBack()
 }
 
 func (a *app) move(delta int) {
@@ -57,8 +67,10 @@ func (a *app) keyList(k tea.KeyMsg) tea.Cmd {
 		a.move(-1)
 	case "down", "j":
 		a.move(1)
+	case "tab":
+		a.toggleDrawer()
 	case "backspace":
-		a.goBack()
+		a.back()
 	case "q":
 		a.finish(result{abort: true})
 	case "enter":
@@ -67,10 +79,8 @@ func (a *app) keyList(k tea.KeyMsg) tea.Cmd {
 		a.toggleCurrent()
 	case "a":
 		a.toggleAll()
-	case "y":
-		a.answerConfirm(true)
-	case "n":
-		a.answerConfirm(false)
+	case "y", "n":
+		a.answerConfirm(k.String() == "y")
 	}
 
 	return nil
