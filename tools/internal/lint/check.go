@@ -16,6 +16,7 @@ import (
 type CheckResult struct {
 	Domains  int
 	Skills   int
+	Presets  int
 	Findings []Finding
 }
 
@@ -44,7 +45,12 @@ func Check(harnessRoot string) (CheckResult, error) {
 
 	failures = append(failures, Harness(harnessRoot).Findings...)
 
-	return CheckResult{Domains: len(domainNames), Skills: len(skillMDs), Findings: dedupe(failures)}, nil
+	presets := checkPresets(harnessRoot)
+	failures = append(failures, presets.findings...)
+
+	return CheckResult{
+		Domains: len(domainNames), Skills: len(skillMDs), Presets: presets.count, Findings: dedupe(failures),
+	}, nil
 }
 
 func checkManifests(domainsDir string) ([]string, []Finding, error) {

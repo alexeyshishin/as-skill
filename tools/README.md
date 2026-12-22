@@ -55,7 +55,7 @@ Advanced:
 | Command | What it does |
 |---------|--------------|
 | `as-skill hooks enable\|disable [<name>...\|all] [-d D[,D]] -a P` | Registers/removes hooks in `.claude/settings.json`, `.codex/hooks.json`, `.cursor/hooks.json`; does not touch foreign entries. With `--domain` the names come from the domain sources, and `enable --dry-run --domain` prints `would register`; without `--domain` — from the project's `.<platform>/hooks`. Codex is verified on a real CLI; cursor — per the documentation, not verified |
-| `as-skill check` | Validates `domains/*/manifest.yaml` and `skills/*/SKILL.md`; skill names are unique across domains and are not equal to a domain name or `all` |
+| `as-skill check` | Validates `domains/*/manifest.yaml` and `skills/*/SKILL.md`; skill names are unique across domains and are not equal to a domain name or `all`; validates `presets/*/manifest.yaml` |
 
 The repository copy is found automatically: `--harness-root` → up from cwd → up from the binary's real path. A binary built in a checkout works from any project. `-p` is the project you are equipping.
 
@@ -66,21 +66,41 @@ It opens if stdin and stderr are terminals, `CI` is not set and `TERM` is not `d
 Names and flags answer their question in advance (names — domains, `-a` — platforms, `-p` — project, `--copy` — mode); `-y` takes all defaults.
 
 1. **Project directory** — cwd by default; `~` is expanded, the path must exist, `$HOME` is rejected.
-2. **Domains to add** — multi-select with no preselection, at least one is required. Label `name — description (needs $VAR)` plus `[installed]` (green, every skill/agent/rule/hook is in the lockfile) or `[partial N/M]` (yellow, only some); not installed stays uncolored. Domains gated by `requires_env` are rejected until the variable is set.
-3. **Customize skills?** — Confirm, default No, if the selected domains have skills. Yes → multi-select "Skills to install from <domain>", all preselected; the domain's rules, agents and hooks are installed as usual. Dialog only: `-y` excludes nothing, separately named skills are not customized. An empty selection is rejected — to skip a domain's skills entirely, do not select the domain.
-4. **Platforms** — all four; autodetected ones are preselected and marked `(detected)`, otherwise `claude` is preselected. A platform whose link directory is not in `.gitignore` is marked `[.cursor not git-ignored]` (it will be rejected in symlink mode); with `--copy` there is no mark.
-5. **Install mode** — `symlink` (default) or `copy`.
-6. **Conflicts** — the dialog does a dry run of the install (`Installer.PlanInstall`) and asks:
+2. **Preset** — `manual` (default) or one of `presets/<name>/manifest.yaml` from the checkout; skipped when names are given or there are no presets. A preset answers in advance everything it defines: domains (the skill customization is skipped too), and optionally platforms, mode and hooks; flags win over it. To start from a preset and change the domains, step back and choose `manual`: they stay selected. See [Presets](#presets).
+3. **Domains to add** — multi-select with no preselection, at least one is required. Label `name — description (needs $VAR)` plus `[installed]` (green, every skill/agent/rule/hook is in the lockfile) or `[partial N/M]` (yellow, only some); not installed stays uncolored. Domains gated by `requires_env` are rejected until the variable is set.
+4. **Customize skills?** — Confirm, default No, if the selected domains have skills. Yes → multi-select "Skills to install from <domain>", all preselected; the domain's rules, agents and hooks are installed as usual. Dialog only: `-y` excludes nothing, separately named skills are not customized. An empty selection is rejected — to skip a domain's skills entirely, do not select the domain.
+5. **Platforms** — all four; autodetected ones are preselected and marked `(detected)`, otherwise `claude` is preselected. A platform whose link directory is not in `.gitignore` is marked `[.cursor not git-ignored]` (it will be rejected in symlink mode); with `--copy` there is no mark.
+6. **Install mode** — `symlink` (default) or `copy`.
+7. **Conflicts** — the dialog does a dry run of the install (`Installer.PlanInstall`) and asks:
    - a directory not in `.gitignore` (link mode) — a Select per platform: `add to .gitignore` (default; the entries are written at the last step) / `drop platform <name>` (for a single platform it equals `abort`) / `switch ALL platforms to copy` (the mode is one per run; the summary will show `adjusted:`) / `abort`. After each decision the dry run is repeated;
    - foreign untracked paths — Confirm `Overwrite these N paths?`, default No. Yes → exactly these paths are overwritten, No → `aborted`.
 
    Reserved agent names and other errors are a hard error before anything is written.
-7. **Hooks to register** (id `hooks`) — multi-select of the hooks of the selected domains, label `name — Event (platforms)`, **nothing by default**. A hook is `domains/<d>/hooks/*.sh` with a `# register:` line (`test-gate-lib.sh` is a library). The step is skipped if there are no such hooks or no platform supports them. Registration happens after the install and the lockfile write, on the platforms from the hook's `# platforms:` line (test-gate, prettier-format, memory-bank-load — claude/codex/cursor; test-gate-record — codex/cursor; memory-bank-logger — claude only). `memory-bank-logger` carries a warning: the session transcript goes to the API, and the background `claude -p` runs with dontAsk and edits limited to `.memory-bank/`. `-y` and a run without the dialog do **not** register hooks. With `--dry-run` the question is asked, then `would register <name> (<Event>) in <path>` is printed.
-8. **Summary and "Install?"** (default Yes; for `remove` — "Remove?"). Lines: `harness:`, `project:`, `domains:`/`skills:`, `deselect:`, `platforms:`, `adjusted:`, `hooks:`, `mode:`, plus `warning:` — the checkout in cwd ≠ the binary's checkout; agents may reference deselected skills; a deselected skill is already installed and kept (`use remove`); platform capability gaps and duplicate skills; `memory-bank-logger`. Declining or Ctrl-C — nothing is written, `as-skill: error: aborted`, exit 1.
+8. **Hooks to register** (id `hooks`) — multi-select of the hooks of the selected domains, label `name — Event (platforms)`, **nothing by default**. A hook is `domains/<d>/hooks/*.sh` with a `# register:` line (`test-gate-lib.sh` is a library). The step is skipped if there are no such hooks or no platform supports them. Registration happens after the install and the lockfile write, on the platforms from the hook's `# platforms:` line (test-gate, prettier-format, memory-bank-load — claude/codex/cursor; test-gate-record — codex/cursor; memory-bank-logger — claude only). `memory-bank-logger` carries a warning: the session transcript goes to the API, and the background `claude -p` runs with dontAsk and edits limited to `.memory-bank/`. `-y` and a run without the dialog do **not** register hooks. With `--dry-run` the question is asked, then `would register <name> (<Event>) in <path>` is printed.
+9. **Summary and "Install?"** (default Yes; for `remove` — "Remove?"). Lines: `harness:`, `project:`, `domains:`/`skills:`, `deselect:`, `platforms:`, `adjusted:`, `hooks:`, `mode:`, plus `warning:` — the checkout in cwd ≠ the binary's checkout; agents may reference deselected skills; a deselected skill is already installed and kept (`use remove`); platform capability gaps and duplicate skills; `memory-bank-logger`. Declining or Ctrl-C — nothing is written, `as-skill: error: aborted`, exit 1.
 
    Under the summary, `update .gitignore` (`space` toggles it) shows the lines to be appended: `/.as-skill` and, in symlink mode, every platform directory the install writes into. A missing `.gitignore` is created, also in a project that is not a git repository yet. Directories git already ignores are left out (outside a repository — those already listed in `.gitignore`), and the checkbox is hidden when nothing is missing. On by default for symlink, off for copy. It cannot be switched off after `add to .gitignore` was chosen at the conflict step. With `--dry-run` it prints `would update .gitignore`. `-y` and a run without the dialog never edit `.gitignore`.
 
 `as-skill remove` with no arguments in a terminal: a multi-select of the installed domains and skills from the lockfile; platforms are asked only if the lockfile has more than one; then a summary and confirmation.
+
+### Presets
+
+A preset is a directory in the checkout's `presets/` with a `manifest.yaml`:
+
+```yaml
+name: backend-devops          # equals the directory name; lowercase, digits, hyphens; not `manual`
+description: Backend / DevOps
+domains:                      # required
+  - code
+  - git
+platforms:                    # optional, as are mode and hooks
+  - claude
+mode: symlink                 # symlink | copy
+hooks:                        # `[]` registers none; without the key the dialog asks
+  - test-gate.sh
+```
+
+To add your own preset, create the directory and its `manifest.yaml` by hand. `as-skill check` validates every preset; a broken one stops the dialog with its path.
 
 ### Hidden flag
 

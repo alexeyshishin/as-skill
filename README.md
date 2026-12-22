@@ -42,6 +42,7 @@ A repository of templates for agents, skills, rules and hooks for AI coding agen
 
 ```text
 as-skill/
+├── presets/                 # install profiles (manifest.yaml per preset)
 ├── domains/                 # Single Source of Truth
 │   ├── obsidian/
 │   │   ├── manifest.yaml    # targets, requires_env
@@ -101,7 +102,7 @@ Quick start — in the project you are equipping:
 as-skill add
 ```
 
-A dialog opens: project → domains → platforms → mode → confirmation. All commands, flags and modes (`symlink` / `--copy`) are described in [`tools/README.md`](tools/README.md).
+A dialog opens: project → preset or domains → platforms → mode → confirmation. All commands, flags and modes (`symlink` / `--copy`) are described in [`tools/README.md`](tools/README.md).
 
 ## Platforms
 

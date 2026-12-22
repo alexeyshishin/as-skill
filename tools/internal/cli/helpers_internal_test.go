@@ -224,6 +224,10 @@ func (f *fakePrompt) MultiSelectOptional(id, title string, opts []prompt.Option)
 }
 
 func (f *fakePrompt) Select(id, title string, opts []prompt.Option, def string) (string, error) {
+	if _, scripted := f.answers[id]; !scripted && id == "preset" {
+		return def, nil
+	}
+
 	a := f.answer(id)
 	f.titles[id] = title
 	f.options[id] = opts

@@ -320,6 +320,8 @@ type addDialogRun struct {
 	prevHooks []string
 
 	ignoreChoice map[lockfile.Mode]bool
+
+	preset *harness.Preset
 }
 
 func addDialog(opts addOpts, d Deps) (*addPlan, error) {
@@ -332,7 +334,7 @@ func addDialog(opts addOpts, d Deps) (*addPlan, error) {
 	}
 
 	err := runSteps([]func() (bool, error){
-		r.stepProject, r.stepLoad, r.stepDomains, r.stepResolve, r.stepCustomize,
+		r.stepProject, r.stepLoad, r.stepPreset, r.stepDomains, r.stepResolve, r.stepCustomize,
 		r.stepPlatforms, r.stepMode, r.stepConflicts, r.stepHooks, r.stepConfirm,
 	})
 	if err != nil {
@@ -373,6 +375,12 @@ func (r *addDialogRun) stepDomains() (bool, error) {
 		return false, nil
 	}
 
+	if r.preset != nil && domainValidator(r.pl.reg)(r.preset.Domains) == nil {
+		r.names = r.preset.Domains
+
+		return false, nil
+	}
+
 	var err error
 	if r.names, err = askDomains(r.p, r.pl.harness, r.pl.reg, r.pl.lock, r.prevDoms); err != nil {
 		return true, err
@@ -398,6 +406,9 @@ func (r *addDialogRun) stepResolve() (bool, error) {
 
 func (r *addDialogRun) stepCustomize() (bool, error) {
 	r.pl.exclude = nil
+	if r.preset != nil {
+		return false, nil
+	}
 
 	doms := customizableDomains(r.pl.harness, r.pl.reg, r.pl.sel)
 	if len(doms) == 0 {
@@ -422,9 +433,9 @@ func (r *addDialogRun) stepPlatforms() (bool, error) {
 
 	var err error
 
-	if len(r.opts.agents) > 0 {
-		r.platSrc = "-a"
-		r.pl.plats, err = platform.ParsePlatforms(r.opts.agents)
+	if fixed := r.fixedPlatforms(); len(fixed.ids) > 0 {
+		r.platSrc = fixed.src
+		r.pl.plats, err = platform.ParsePlatforms(fixed.ids)
 		r.rawPlats = r.pl.plats
 
 		return false, err
@@ -444,6 +455,12 @@ func (r *addDialogRun) stepMode() (bool, error) {
 	if r.opts.copy {
 		r.pl.mode = lockfile.ModeCopy
 		r.rawMode = r.pl.mode
+
+		return false, nil
+	}
+
+	if r.preset != nil && r.preset.Mode != "" {
+		r.pl.mode, r.rawMode = r.preset.Mode, r.preset.Mode
 
 		return false, nil
 	}
@@ -469,6 +486,12 @@ func (r *addDialogRun) stepHooks() (bool, error) {
 	r.pl.hooks = nil
 
 	hopts, err := hookOptions(r.pl, r.prevHooks)
+	if err == nil && r.preset != nil && r.preset.HasHooks {
+		r.applyPresetHooks(hopts)
+
+		return false, nil
+	}
+
 	if err != nil || len(hopts) == 0 {
 		return false, err
 	}

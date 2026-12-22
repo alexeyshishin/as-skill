@@ -1,0 +1,6 @@
+name: docs-content
+description: Docs & Content
+domains:
+  - docs
+  - content
+  - git
