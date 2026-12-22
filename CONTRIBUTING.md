@@ -17,6 +17,10 @@ rm -rf .claude
 
 `SKILL.md` is the prompt for the model: imperative, with an algorithm, scope and a "don't" section. It is read in full on every trigger, so extra text costs money. `README.md` is for humans on GitHub: what it does, when it fires, before/after. Don't merge or copy one into the other.
 
+## Git hooks
+
+Enable once per clone: `git config core.hooksPath .githooks`. Needs `golangci-lint` v2.15.0. `pre-commit` checks staged Go changes; `pre-push` also runs `go vet`, `go test` and `govulncheck`.
+
 ## Adding a skill
 
 1. `domains/<domain>/skills/<name>/SKILL.md` with `name` and `description` frontmatter. The directory name must equal `name` (checked by `as-skill check`) and carry the domain prefix.
