@@ -29,60 +29,90 @@ func gatedReason(m *harness.Manifest) string {
 	if !gated {
 		return ""
 	}
+
 	if miss.Kind == harness.MissEnv {
 		return "$" + miss.Name + " is not set"
 	}
+
 	return fmt.Sprintf("the %q binary is not on $PATH", miss.Name)
+}
+
+type nameScan struct {
+	explicit    map[string]bool
+	all         bool
+	skillOwners map[string]string
+	skillOrder  []string
+}
+
+func scanNames(harnessRoot string, reg *harness.Registry, names []string) (nameScan, error) {
+	ns := nameScan{explicit: map[string]bool{}, skillOwners: map[string]string{}}
+
+	for _, n := range names {
+		if n == "all" {
+			ns.all = true
+
+			continue
+		}
+
+		if m, ok := reg.Domains[n]; ok {
+			if r := gatedReason(m); r != "" {
+				return ns, fmt.Errorf("domain %q is gated: %s", n, r)
+			}
+
+			ns.explicit[n] = true
+
+			continue
+		}
+
+		owner := reg.SkillOwner(harnessRoot, n)
+		if owner == "" {
+			return ns, fmt.Errorf("unknown name %q (domains: %s; see `as-skill list skills`)", n,
+				strings.Join(reg.DomainNames(), ", "))
+		}
+
+		if r := gatedReason(reg.Domains[owner]); r != "" {
+			return ns, fmt.Errorf("skill %q belongs to domain %q, which is gated: %s", n, owner, r)
+		}
+
+		if _, dup := ns.skillOwners[n]; !dup {
+			ns.skillOwners[n] = owner
+			ns.skillOrder = append(ns.skillOrder, n)
+		}
+	}
+
+	return ns, nil
 }
 
 func resolveNames(harnessRoot string, reg *harness.Registry, names []string) (selection, error) {
 	var sel selection
-	explicit := map[string]bool{}
-	all := false
-	skillOwners := map[string]string{}
-	var skillOrder []string
-	for _, n := range names {
-		if n == "all" {
-			all = true
-			continue
-		}
-		if m, ok := reg.Domains[n]; ok {
-			if r := gatedReason(m); r != "" {
-				return sel, fmt.Errorf("domain %q is gated: %s", n, r)
-			}
-			explicit[n] = true
-			continue
-		}
-		owner := reg.SkillOwner(harnessRoot, n)
-		if owner == "" {
-			return sel, fmt.Errorf("unknown name %q (domains: %s; see `as-skill list skills`)", n, strings.Join(reg.DomainNames(), ", "))
-		}
-		if r := gatedReason(reg.Domains[owner]); r != "" {
-			return sel, fmt.Errorf("skill %q belongs to domain %q, which is gated: %s", n, owner, r)
-		}
-		if _, dup := skillOwners[n]; !dup {
-			skillOwners[n] = owner
-			skillOrder = append(skillOrder, n)
-		}
+
+	ns, err := scanNames(harnessRoot, reg, names)
+	if err != nil {
+		return sel, err
 	}
+
 	seen := map[string]bool{}
-	if all {
+
+	if ns.all {
 		for _, d := range reg.DomainNames() {
-			sel.Domains = append(sel.Domains, domainSel{d, explicit[d]})
+			sel.Domains = append(sel.Domains, domainSel{d, ns.explicit[d]})
 			seen[d] = true
 		}
 	}
+
 	for _, n := range names {
-		if explicit[n] && !seen[n] {
+		if ns.explicit[n] && !seen[n] {
 			sel.Domains = append(sel.Domains, domainSel{n, true})
 			seen[n] = true
 		}
 	}
-	for _, s := range skillOrder {
-		if !seen[skillOwners[s]] {
+
+	for _, s := range ns.skillOrder {
+		if !seen[ns.skillOwners[s]] {
 			sel.Skills = append(sel.Skills, s)
 		}
 	}
+
 	return sel, nil
 }
 
@@ -91,11 +121,13 @@ func (s selection) domainNames() []string {
 	for i, d := range s.Domains {
 		out[i] = d.Name
 	}
+
 	return out
 }
 
-func detectPlatforms(project string, lock *lockfile.Lockfile) ([]platform.ID, []string) {
+func dirPlatforms(project string) map[platform.ID]string {
 	found := map[platform.ID]string{}
+
 	for _, id := range platform.IDs() {
 		dir := "." + string(id)
 		if id == platform.Claude {
@@ -105,32 +137,57 @@ func detectPlatforms(project string, lock *lockfile.Lockfile) ([]platform.ID, []
 		} else if !fsys.DirExists(filepath.Join(project, dir)) {
 			continue
 		}
+
 		found[id] = dir
 	}
-	if lock != nil {
-		for _, e := range lock.Entries {
-			for _, p := range e.Platforms {
-				id := platform.ID(p)
-				if _, ok := platform.Get(id); ok {
-					if _, have := found[id]; !have {
-						found[id] = "lockfile"
-					}
+
+	return found
+}
+
+func lockPlatforms(lock *lockfile.Lockfile, found map[platform.ID]string) {
+	if lock == nil {
+		return
+	}
+
+	for i := range lock.Entries {
+		e := &lock.Entries[i]
+		for _, p := range e.Platforms {
+			id := platform.ID(p)
+			if _, ok := platform.Get(id); ok {
+				if _, have := found[id]; !have {
+					found[id] = "lockfile"
 				}
 			}
 		}
 	}
-	var ids []platform.ID
-	var src []string
+}
+
+type platformDetection struct {
+	ids []platform.ID
+	src []string
+}
+
+func detectPlatforms(project string, lock *lockfile.Lockfile) platformDetection {
+	found := dirPlatforms(project)
+	lockPlatforms(lock, found)
+
+	var (
+		ids []platform.ID
+		src []string
+	)
+
 	for _, id := range platform.IDs() {
 		if s, ok := found[id]; ok {
 			ids = append(ids, id)
 			src = append(src, s)
 		}
 	}
+
 	if len(ids) == 0 {
-		return []platform.ID{platform.Claude}, nil
+		return platformDetection{ids: []platform.ID{platform.Claude}}
 	}
-	return ids, src
+
+	return platformDetection{ids: ids, src: src}
 }
 
 func claudeDirMeaningful(dir string) bool {
@@ -138,23 +195,28 @@ func claudeDirMeaningful(dir string) bool {
 	if err != nil {
 		return false
 	}
+
 	for _, e := range entries {
 		if e.Name() != "skills-lock.json" {
 			return true
 		}
 	}
+
 	return false
 }
 
 func uniqStrings(in []string) []string {
 	seen := map[string]bool{}
+
 	var out []string
+
 	for _, s := range in {
 		if !seen[s] {
 			seen[s] = true
 			out = append(out, s)
 		}
 	}
+
 	return out
 }
 
@@ -163,6 +225,7 @@ func platformDirNames(ids []platform.ID) []string {
 	for i, id := range ids {
 		out[i] = "." + string(id)
 	}
+
 	return out
 }
 
@@ -170,16 +233,20 @@ func skillInstalled(lock *lockfile.Lockfile, projectRoot, name string) bool {
 	if lock == nil {
 		return false
 	}
-	for _, e := range lock.Entries {
+
+	for i := range lock.Entries {
+		e := &lock.Entries[i]
 		if e.Domain != "as-skill" && e.Name == name && (e.Kind == lockfile.KindSkill || e.Kind == lockfile.KindSkills) {
 			return true
 		}
 	}
+
 	for _, p := range install.SkillLocPaths(projectRoot, name) {
 		if lock.Covers(p) {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -196,52 +263,60 @@ type domainStatus struct {
 	Have, Total int
 }
 
+func entryCovers(e *lockfile.Entry, kind lockfile.Kind, name string) bool {
+	if e.Kind != kind && (kind != lockfile.KindSkills || e.Kind != lockfile.KindSkill) {
+		return false
+	}
+
+	if e.Name != "" {
+		return e.Name == name || e.Name == strings.TrimSuffix(name, filepath.Ext(name))
+	}
+
+	if len(e.Items) > 0 {
+		return slices.Contains(e.Items, name)
+	}
+
+	if e.Source == "" {
+		return true
+	}
+
+	_, err := os.Lstat(filepath.Join(e.Source, name))
+
+	return err == nil
+}
+
 func rowsCover(rows []lockfile.Entry, kind lockfile.Kind, name string) bool {
-	for _, e := range rows {
-		if !(e.Kind == kind || (kind == lockfile.KindSkills && e.Kind == lockfile.KindSkill)) {
-			continue
-		}
-		if e.Name != "" {
-			if e.Name == name || e.Name == strings.TrimSuffix(name, filepath.Ext(name)) {
-				return true
-			}
-			continue
-		}
-		if len(e.Items) > 0 {
-			if slices.Contains(e.Items, name) {
-				return true
-			}
-			continue
-		}
-		if e.Source == "" {
-			return true
-		}
-		if _, err := os.Lstat(filepath.Join(e.Source, name)); err == nil {
+	for i := range rows {
+		if entryCovers(&rows[i], kind, name) {
 			return true
 		}
 	}
+
 	return false
 }
 
-func domainState(lock *lockfile.Lockfile, harnessRoot, domain string) domainStatus {
-	if lock == nil {
-		return domainStatus{}
-	}
+func domainRows(lock *lockfile.Lockfile, domain string) []lockfile.Entry {
 	var rows []lockfile.Entry
-	for _, e := range lock.Entries {
+
+	for i := range lock.Entries {
+		e := &lock.Entries[i]
 		if e.Domain == domain {
-			rows = append(rows, e)
+			rows = append(rows, *e)
 		}
 	}
-	if len(rows) == 0 {
-		return domainStatus{}
-	}
+
+	return rows
+}
+
+func countDomainFiles(rows []lockfile.Entry, harnessRoot, domain string) domainStatus {
 	var st domainStatus
-	for _, kind := range harness.DomainKinds {
+
+	for _, kind := range harness.DomainKinds() {
 		names, err := fsys.TopNames(harness.KindDir(harnessRoot, domain, kind), kind.SkipsReadme())
 		if err != nil {
 			continue
 		}
+
 		for _, n := range names {
 			st.Total++
 			if rowsCover(rows, kind, n) {
@@ -249,14 +324,34 @@ func domainState(lock *lockfile.Lockfile, harnessRoot, domain string) domainStat
 			}
 		}
 	}
+
+	return st
+}
+
+func stateFor(have, total int) installState {
 	switch {
-	case st.Total == 0 || st.Have == 0:
-		st.State = installNone
-	case st.Have == st.Total:
-		st.State = installFull
+	case total == 0 || have == 0:
+		return installNone
+	case have == total:
+		return installFull
 	default:
-		st.State = installPartial
+		return installPartial
 	}
+}
+
+func domainState(lock *lockfile.Lockfile, harnessRoot, domain string) domainStatus {
+	if lock == nil {
+		return domainStatus{}
+	}
+
+	rows := domainRows(lock, domain)
+	if len(rows) == 0 {
+		return domainStatus{}
+	}
+
+	st := countDomainFiles(rows, harnessRoot, domain)
+	st.State = stateFor(st.Have, st.Total)
+
 	return st
 }
 

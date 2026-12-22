@@ -8,8 +8,9 @@ import (
 	"testing"
 )
 
-func writeHarness(t *testing.T, dir string, module string) {
+func writeHarness(t *testing.T, dir, module string) {
 	t.Helper()
+
 	for p, c := range map[string]string{
 		"go.mod":                       "module " + module + "\n\ngo 1.22\n",
 		"tools/main.go":                "package main\n",
@@ -21,6 +22,7 @@ func writeHarness(t *testing.T, dir string, module string) {
 		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 			t.Fatal(err)
 		}
+
 		if err := os.WriteFile(full, []byte(c), 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -28,39 +30,44 @@ func writeHarness(t *testing.T, dir string, module string) {
 }
 
 func TestLocatorLocate(t *testing.T) {
-	real := func(p string) string {
+	resolve := func(p string) string {
 		r, err := filepath.EvalSymlinks(p)
 		if err != nil {
 			t.Fatal(err)
 		}
+
 		return r
 	}
-	good := real(t.TempDir())
+	good := resolve(t.TempDir())
 	writeHarness(t, good, "github.com/alexeyshishin/as-skill")
-	bad := real(t.TempDir())
+	bad := resolve(t.TempDir())
 	writeHarness(t, bad, "other")
-	unrelated := real(t.TempDir())
+	unrelated := resolve(t.TempDir())
 
 	if err := os.WriteFile(filepath.Join(good, "as-skill"), nil, 0o755); err != nil {
 		t.Fatal(err)
 	}
+
 	if err := os.WriteFile(filepath.Join(unrelated, "as-skill"), nil, 0o755); err != nil {
 		t.Fatal(err)
 	}
 
 	loc := Locator{Executable: func() (string, error) { return filepath.Join(good, "as-skill"), nil }}
 
-	chdir(t, filepath.Join(good, "domains", "x"))
+	t.Chdir(filepath.Join(good, "domains", "x"))
+
 	if got, err := loc.Locate(""); err != nil || got != good {
 		t.Fatalf("cwd walk-up: %q %v", got, err)
 	}
 
-	chdir(t, unrelated)
+	t.Chdir(unrelated)
+
 	if got, err := loc.Locate(""); err != nil || got != good {
 		t.Fatalf("exe fallback: %q %v", got, err)
 	}
 
-	chdir(t, bad)
+	t.Chdir(bad)
+
 	if got, err := loc.Locate(""); err != nil || got != good {
 		t.Fatalf("marker rejection should fall to exe: %q %v", got, err)
 	}
@@ -69,6 +76,7 @@ func TestLocatorLocate(t *testing.T) {
 	if err := os.Symlink(filepath.Join(good, "as-skill"), link); err != nil {
 		t.Fatal(err)
 	}
+
 	loc = Locator{Executable: func() (string, error) { return link, nil }}
 	if got, err := loc.Locate(""); err != nil || got != good {
 		t.Fatalf("symlinked exe: %q %v", got, err)
@@ -82,36 +90,45 @@ func TestLocatorLocate(t *testing.T) {
 	if _, err := loc.Locate(bad); err == nil {
 		t.Fatal("flag pointing at a non-harness dir must be rejected")
 	}
+
 	if got, err := loc.Locate(good); err != nil || got != good {
 		t.Fatalf("valid flag: %q %v", got, err)
 	}
+
 	if got, err := ResolveHarnessRoot(bad); err != nil || got != bad {
 		t.Fatalf("legacy resolver unchanged: %q %v", got, err)
 	}
 }
 
 func TestSkills(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	writeHarness(t, dir, "github.com/alexeyshishin/as-skill")
+
 	got, err := Skills(dir, "x")
 	if err != nil || len(got) != 1 || got[0].Name != "s1" || got[0].Description != "does s1" {
 		t.Fatalf("%+v %v", got, err)
 	}
+
 	if got, err := Skills(dir, "nope"); err != nil || got != nil {
 		t.Fatalf("%+v %v", got, err)
 	}
 }
 
 func TestSkillOwnerRejectsPathLikeNames(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	writeHarness(t, dir, "github.com/alexeyshishin/as-skill")
+
 	reg, err := LoadRegistry(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if got := reg.SkillOwner(dir, "s1"); got != "x" {
 		t.Fatalf("s1 owner %q", got)
 	}
+
 	for _, n := range []string{"", ".", "..", "s1/..", "../x/skills/s1", `s1\..`} {
 		if got := reg.SkillOwner(dir, n); got != "" {
 			t.Errorf("SkillOwner(%q) = %q, want empty", n, got)
@@ -119,19 +136,9 @@ func TestSkillOwnerRejectsPathLikeNames(t *testing.T) {
 	}
 }
 
-func chdir(t *testing.T, dir string) {
-	t.Helper()
-	old, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Chdir(dir); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { os.Chdir(old) })
-}
-
 func TestParseManifestStrict(t *testing.T) {
+	t.Parallel()
+
 	cases := []struct {
 		name, body, wantErr string
 		env                 []string
@@ -147,13 +154,16 @@ func TestParseManifestStrict(t *testing.T) {
 		if err := os.WriteFile(p, []byte(c.body), 0o644); err != nil {
 			t.Fatal(err)
 		}
+
 		m, err := ParseManifest(p)
 		if c.wantErr != "" {
 			if err == nil || !strings.Contains(err.Error(), c.wantErr) || !strings.Contains(err.Error(), p) {
 				t.Errorf("%s: err = %v, want %q naming file", c.name, err, c.wantErr)
 			}
+
 			continue
 		}
+
 		if err != nil || !reflect.DeepEqual(m.RequiresEnv, c.env) {
 			t.Errorf("%s: m=%+v err=%v", c.name, m, err)
 		}

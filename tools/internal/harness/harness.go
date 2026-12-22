@@ -1,26 +1,31 @@
 package harness
 
 import (
+	"errors"
 	"fmt"
-	"github.com/alexeyshishin/as-skill/tools/internal/fsys"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 
 	"github.com/alexeyshishin/as-skill/tools/internal/frontmatter"
+	"github.com/alexeyshishin/as-skill/tools/internal/fsys"
 	"github.com/alexeyshishin/as-skill/tools/internal/lockfile"
 )
 
-var DomainKinds = []lockfile.Kind{lockfile.KindRules, lockfile.KindSkills, lockfile.KindAgents, lockfile.KindHooks}
+func DomainKinds() []lockfile.Kind {
+	return []lockfile.Kind{lockfile.KindRules, lockfile.KindSkills, lockfile.KindAgents, lockfile.KindHooks}
+}
 
 func dirExists(p string) bool {
 	info, err := os.Stat(p)
+
 	return err == nil && info.IsDir()
 }
 
 func fileExists(p string) bool {
 	info, err := os.Stat(p)
+
 	return err == nil && !info.IsDir()
 }
 
@@ -32,32 +37,44 @@ type Manifest struct {
 	Targets     map[string]string
 }
 
-func manifestList(path string, lines []string, i int, key string) ([]string, int, error) {
+type manifestItems struct {
+	items []string
+	next  int
+}
+
+func manifestList(path string, lines []string, i int, key string) (manifestItems, error) {
 	rest := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(lines[i]), key+":"))
+
 	i++
 	if rest == "[]" {
-		return nil, i, nil
+		return manifestItems{next: i}, nil
 	}
+
 	if rest != "" {
-		return nil, i, fmt.Errorf("%s: %s must be a dash list or [] — got %q", path, key, rest)
+		return manifestItems{next: i}, fmt.Errorf("%s: %s must be a dash list or [] — got %q", path, key, rest)
 	}
+
 	var out []string
+
 	for i < len(lines) {
 		t := strings.TrimSpace(lines[i])
 		if !strings.HasPrefix(t, "- ") {
 			break
 		}
+
 		out = append(out, strings.TrimSpace(strings.TrimPrefix(t, "- ")))
 		i++
 	}
-	return out, i, nil
+
+	return manifestItems{items: out, next: i}, nil
 }
 
 func ParseManifest(path string) (*Manifest, error) {
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(filepath.Clean(path))
 	if err != nil {
 		return nil, err
 	}
+
 	m := &Manifest{Targets: map[string]string{}}
 	lines := strings.Split(string(data), "\n")
 
@@ -66,71 +83,110 @@ func ParseManifest(path string) (*Manifest, error) {
 		trimmed := strings.TrimSpace(lines[i])
 		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
 			i++
+
 			continue
 		}
-		switch {
-		case strings.HasPrefix(trimmed, "name:"):
-			m.Name = strings.TrimSpace(strings.TrimPrefix(trimmed, "name:"))
-			i++
-		case strings.HasPrefix(trimmed, "description:"):
-			m.Description = strings.TrimSpace(strings.TrimPrefix(trimmed, "description:"))
-			i++
-		case strings.HasPrefix(trimmed, "requires_env:"):
-			list, next, err := manifestList(path, lines, i, "requires_env")
-			if err != nil {
-				return nil, err
-			}
-			m.RequiresEnv = append(m.RequiresEnv, list...)
-			i = next
-		case strings.HasPrefix(trimmed, "requires_bin:"):
-			list, next, err := manifestList(path, lines, i, "requires_bin")
-			if err != nil {
-				return nil, err
-			}
-			m.RequiresBin = append(m.RequiresBin, list...)
-			i = next
-		case strings.HasPrefix(trimmed, "targets:"):
-			i++
-			for i < len(lines) {
-				raw := lines[i]
-				t := strings.TrimSpace(raw)
-				if t == "" {
-					i++
-					continue
-				}
-				if !strings.HasPrefix(raw, " ") && !strings.HasPrefix(raw, "\t") {
-					break
-				}
-				key, val, ok := strings.Cut(t, ":")
-				if ok {
-					m.Targets[strings.TrimSpace(key)] = strings.TrimSpace(val)
-				}
-				i++
-			}
-		default:
-			key, _, _ := strings.Cut(trimmed, ":")
-			return nil, fmt.Errorf("%s: unknown top-level key %q", path, key)
+
+		next, err := parseManifestKey(m, path, lines, i, trimmed)
+		if err != nil {
+			return nil, err
 		}
+
+		i = next
 	}
+
 	if m.Name == "" {
 		return nil, fmt.Errorf("%s: missing top-level \"name:\"", path)
 	}
+
 	return m, nil
 }
 
-func ParseSkillFrontmatter(path string) (name string, hasName bool, hasDescription bool, err error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return "", false, false, err
+func parseManifestKey(m *Manifest, path string, lines []string, i int, trimmed string) (int, error) {
+	switch {
+	case strings.HasPrefix(trimmed, "name:"):
+		m.Name = strings.TrimSpace(strings.TrimPrefix(trimmed, "name:"))
+
+		return i + 1, nil
+	case strings.HasPrefix(trimmed, "description:"):
+		m.Description = strings.TrimSpace(strings.TrimPrefix(trimmed, "description:"))
+
+		return i + 1, nil
+	case strings.HasPrefix(trimmed, "requires_env:"):
+		list, err := manifestList(path, lines, i, "requires_env")
+		if err != nil {
+			return 0, err
+		}
+
+		m.RequiresEnv = append(m.RequiresEnv, list.items...)
+
+		return list.next, nil
+	case strings.HasPrefix(trimmed, "requires_bin:"):
+		list, err := manifestList(path, lines, i, "requires_bin")
+		if err != nil {
+			return 0, err
+		}
+
+		m.RequiresBin = append(m.RequiresBin, list.items...)
+
+		return list.next, nil
+	case strings.HasPrefix(trimmed, "targets:"):
+		return parseTargets(m, lines, i+1), nil
+	default:
+		key, _, _ := strings.Cut(trimmed, ":")
+
+		return 0, fmt.Errorf("%s: unknown top-level key %q", path, key)
 	}
+}
+
+func parseTargets(m *Manifest, lines []string, i int) int {
+	for i < len(lines) {
+		raw := lines[i]
+
+		t := strings.TrimSpace(raw)
+		if t == "" {
+			i++
+
+			continue
+		}
+
+		if !strings.HasPrefix(raw, " ") && !strings.HasPrefix(raw, "\t") {
+			break
+		}
+
+		key, val, ok := strings.Cut(t, ":")
+		if ok {
+			m.Targets[strings.TrimSpace(key)] = strings.TrimSpace(val)
+		}
+
+		i++
+	}
+
+	return i
+}
+
+type SkillFrontmatter struct {
+	Name           string
+	HasName        bool
+	HasDescription bool
+}
+
+func ParseSkillFrontmatter(path string) (SkillFrontmatter, error) {
+	data, err := os.ReadFile(filepath.Clean(path))
+	if err != nil {
+		return SkillFrontmatter{}, err
+	}
+
 	doc, err := frontmatter.Parse(data)
 	if err != nil {
-		return "", false, false, err
+		return SkillFrontmatter{}, err
 	}
-	name, _ = doc.String("name")
+
+	name, _ := doc.String("name")
 	name = strings.TrimSpace(name)
 	desc, _ := doc.String("description")
-	return name, name != "", strings.TrimSpace(desc) != "", nil
+
+	return SkillFrontmatter{Name: name, HasName: name != "", HasDescription: strings.TrimSpace(desc) != ""}, nil
 }
 
 type Registry struct {
@@ -144,26 +200,33 @@ func LoadRegistry(harnessRoot string) (*Registry, error) {
 	reg := &Registry{Domains: map[string]*Manifest{}}
 
 	domainsDir := DomainsDir(harnessRoot)
+
 	entries, err := os.ReadDir(domainsDir)
 	if err != nil {
 		return nil, fmt.Errorf("reading %s: %w", domainsDir, err)
 	}
+
 	for _, e := range entries {
 		if !e.IsDir() {
 			continue
 		}
+
 		manifestPath := filepath.Join(domainsDir, e.Name(), manifestFile)
 		if !fileExists(manifestPath) {
 			continue
 		}
+
 		m, err := ParseManifest(manifestPath)
 		if err != nil {
 			return nil, fmt.Errorf("parsing %s: %w", manifestPath, err)
 		}
+
 		reg.Domains[e.Name()] = m
 		reg.Order = append(reg.Order, e.Name())
 	}
+
 	sort.Strings(reg.Order)
+
 	if len(reg.Domains) == 0 {
 		return nil, fmt.Errorf("no domains with manifest.yaml found under %s", domainsDir)
 	}
@@ -176,15 +239,19 @@ func ResolveHarnessRoot(start string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+
 	dir := abs
 	for {
 		if dirExists(DomainsDir(dir)) {
 			return dir, nil
 		}
+
 		parent := filepath.Dir(dir)
 		if parent == dir {
-			return "", fmt.Errorf("no as-skill checkout found at or above %q (looked for domains/) — pass --harness-root", abs)
+			return "", fmt.Errorf(
+				"no as-skill checkout found at or above %q (looked for domains/) — pass --harness-root", abs)
 		}
+
 		dir = parent
 	}
 }
@@ -203,6 +270,7 @@ func (l Locator) executable() (string, error) {
 	if l.Executable == nil {
 		return os.Executable()
 	}
+
 	return l.Executable()
 }
 
@@ -213,49 +281,64 @@ type SkillInfo struct {
 
 func Skills(harnessRoot, domain string) ([]SkillInfo, error) {
 	dir := KindDir(harnessRoot, domain, lockfile.KindSkills)
+
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return nil, nil
 		}
+
 		return nil, err
 	}
+
 	var out []SkillInfo
+
 	for _, e := range entries {
 		if !e.IsDir() {
 			continue
 		}
-		data, err := os.ReadFile(filepath.Join(dir, e.Name(), "SKILL.md"))
+
+		data, err := os.ReadFile(filepath.Clean(filepath.Join(dir, e.Name(), "SKILL.md")))
 		if err != nil {
 			continue
 		}
+
 		info := SkillInfo{Name: e.Name()}
+
 		if doc, err := frontmatter.Parse(data); err == nil {
 			desc, _ := doc.String("description")
 			info.Description = strings.TrimSpace(desc)
 		}
+
 		out = append(out, info)
 	}
+
 	return out, nil
 }
 
 func validHarnessRoot(dir string) bool {
-	data, err := os.ReadFile(filepath.Join(dir, "go.mod"))
+	data, err := os.ReadFile(filepath.Clean(filepath.Join(dir, "go.mod")))
 	if err != nil {
 		return false
 	}
+
 	isHarness := false
+
 	for _, line := range strings.Split(string(data), "\n") {
 		f := strings.Fields(line)
 		if len(f) == 2 && f[0] == "module" && f[1] == harnessModule {
 			isHarness = true
+
 			break
 		}
 	}
+
 	if !isHarness || !fileExists(filepath.Join(dir, filepath.FromSlash(harnessEntrypoint))) {
 		return false
 	}
+
 	manifests, _ := filepath.Glob(filepath.Join(DomainDir(dir, "*"), manifestFile))
+
 	return len(manifests) > 0
 }
 
@@ -264,10 +347,12 @@ func walkUpHarness(start string) (string, bool) {
 		if validHarnessRoot(dir) {
 			return dir, true
 		}
+
 		parent := filepath.Dir(dir)
 		if parent == dir {
 			return "", false
 		}
+
 		dir = parent
 	}
 }
@@ -278,24 +363,34 @@ func (l Locator) Locate(flag string) (string, error) {
 		if err != nil {
 			return "", err
 		}
+
 		if !validHarnessRoot(root) {
-			return "", fmt.Errorf("%s is not a as-skill checkout (need go.mod module github.com/alexeyshishin/as-skill, tools/main.go, domains/*/manifest.yaml) — pass --harness-root", root)
+			return "", fmt.Errorf(
+				"%s is not a as-skill checkout "+
+					"(need go.mod module github.com/alexeyshishin/as-skill, tools/main.go, "+
+					"domains/*/manifest.yaml) — pass --harness-root",
+				root)
 		}
+
 		return root, nil
 	}
+
 	if cwd, err := os.Getwd(); err == nil {
 		if root, ok := walkUpHarness(cwd); ok {
 			return root, nil
 		}
 	}
+
 	if exe, err := l.executable(); err == nil {
-		if real, err := filepath.EvalSymlinks(exe); err == nil {
-			if root, ok := walkUpHarness(filepath.Dir(real)); ok {
+		if resolved, err := filepath.EvalSymlinks(exe); err == nil {
+			if root, ok := walkUpHarness(filepath.Dir(resolved)); ok {
 				return root, nil
 			}
 		}
 	}
-	return "", fmt.Errorf("no as-skill checkout found from the current directory or the as-skill binary — pass --harness-root")
+
+	return "", errors.New("no as-skill checkout found from the current directory or the as-skill binary " +
+		"— pass --harness-root")
 }
 
 func (Locator) CwdRoot() (string, bool) {
@@ -303,6 +398,7 @@ func (Locator) CwdRoot() (string, bool) {
 	if err != nil {
 		return "", false
 	}
+
 	return walkUpHarness(cwd)
 }
 
@@ -311,22 +407,26 @@ func (l Locator) ExecutableRoot() (string, bool) {
 	if err != nil {
 		return "", false
 	}
-	real, err := filepath.EvalSymlinks(exe)
+
+	resolved, err := filepath.EvalSymlinks(exe)
 	if err != nil {
 		return "", false
 	}
-	return walkUpHarness(filepath.Dir(real))
+
+	return walkUpHarness(filepath.Dir(resolved))
 }
 
 func (r *Registry) SkillOwner(harnessRoot, name string) string {
 	if !plainName(name) {
 		return ""
 	}
+
 	for _, d := range r.DomainNames() {
 		if fsys.DirExists(SkillDir(harnessRoot, d, name)) {
 			return d
 		}
 	}
+
 	return ""
 }
 

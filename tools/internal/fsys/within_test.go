@@ -1,8 +1,14 @@
-package fsys
+package fsys_test
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/alexeyshishin/as-skill/tools/internal/fsys"
+)
 
 func TestWithin(t *testing.T) {
+	t.Parallel()
+
 	cases := []struct {
 		name, root, p    string
 		within, strictly bool
@@ -24,11 +30,14 @@ func TestWithin(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := Within(c.root, c.p); got != c.within {
-				t.Errorf("Within(%q,%q)=%v want %v", c.root, c.p, got, c.within)
+			t.Parallel()
+
+			if got := fsys.Within(c.root, c.p); got != c.within {
+				t.Errorf("fsys.Within(%q,%q)=%v want %v", c.root, c.p, got, c.within)
 			}
-			if got := StrictlyInside(c.root, c.p); got != c.strictly {
-				t.Errorf("StrictlyInside(%q,%q)=%v want %v", c.root, c.p, got, c.strictly)
+
+			if got := fsys.StrictlyInside(c.root, c.p); got != c.strictly {
+				t.Errorf("fsys.StrictlyInside(%q,%q)=%v want %v", c.root, c.p, got, c.strictly)
 			}
 		})
 	}

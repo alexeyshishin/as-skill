@@ -107,4 +107,4 @@ The lockfile is `<project>/.as-skill/lock.json`, whatever the platforms. It hold
 
 Link mode for `.agents`, `.codex`, `.cursor`, `.opencode` inside a git repository requires the directory to be in `.gitignore` (`git check-ignore`); otherwise it is refused — add the directory or install with `--copy`. `add -y` does a dry run of the install first and on any conflict (including foreign untracked paths) fails with a hint (`-a claude`, `--copy` or remove the paths) without writing anything.
 
-If a domain's `requires_env` names an unset variable (today only `obsidian` → `$OBSIDIAN_VAULT`), it is an error for an explicitly named domain/skill and a warning plus a skip for `all`. The mirror-image `requires_bin` (checked via `$PATH`) is not declared by any domain yet.
+If a domain's `requires_env` names an unset variable, it is an error for an explicitly named domain/skill and a warning plus a skip for `all`. The mirror-image `requires_bin` is checked via `$PATH`. No domain declares either yet.

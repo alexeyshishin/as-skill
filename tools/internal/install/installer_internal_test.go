@@ -11,7 +11,9 @@ import (
 )
 
 func TestUninstallOneRemovesOnlyTrackedEntriesMatchingRecordedMode(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
+
 	src := filepath.Join(dir, "src")
 	if err := os.WriteFile(src, []byte("hi"), 0o644); err != nil {
 		t.Fatal(err)
@@ -37,13 +39,14 @@ func TestUninstallOneRemovesOnlyTrackedEntriesMatchingRecordedMode(t *testing.T)
 	lock.Record(lockfile.Entry{Domain: "d", Kind: "skill", Name: "copied", Mode: "copy", Path: copied, Source: src})
 
 	in := &Installer{ProjectRoot: dir, Lock: lock}
-	in.uninstallOne("d", "skill", "linked", linked)
-	in.uninstallOne("d", "skill", "copied", copied)
-	in.uninstallOne("d", "skill", "foreign", foreign)
+	in.uninstallOne("d", "skill", linked)
+	in.uninstallOne("d", "skill", copied)
+	in.uninstallOne("d", "skill", foreign)
 
 	if _, err := os.Lstat(linked); !os.IsNotExist(err) {
 		t.Fatalf("expected tracked symlink to be removed, Lstat err = %v", err)
 	}
+
 	if _, ok := lock.Owns(linked); ok {
 		t.Fatal("expected lockfile entry for the removed symlink to be dropped")
 	}
@@ -51,6 +54,7 @@ func TestUninstallOneRemovesOnlyTrackedEntriesMatchingRecordedMode(t *testing.T)
 	if _, err := os.Lstat(copied); !os.IsNotExist(err) {
 		t.Fatalf("expected tracked copy-mode file to be removed, Lstat err = %v", err)
 	}
+
 	if _, ok := lock.Owns(copied); ok {
 		t.Fatal("expected lockfile entry for the removed copy-mode file to be dropped")
 	}
@@ -61,11 +65,14 @@ func TestUninstallOneRemovesOnlyTrackedEntriesMatchingRecordedMode(t *testing.T)
 }
 
 func TestUninstallOneCopyModeRemovesRealTree(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
+
 	copiedDir := filepath.Join(dir, "copied-skill")
 	if err := os.MkdirAll(filepath.Join(copiedDir, "nested"), 0o755); err != nil {
 		t.Fatal(err)
 	}
+
 	if err := os.WriteFile(filepath.Join(copiedDir, "nested", "SKILL.md"), []byte("content"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -74,30 +81,36 @@ func TestUninstallOneCopyModeRemovesRealTree(t *testing.T) {
 	lock.Record(lockfile.Entry{Domain: "d", Kind: "skill", Name: "copied-skill", Mode: "copy", Path: copiedDir, Source: "/wherever"})
 
 	in := &Installer{ProjectRoot: dir, Lock: lock}
-	in.uninstallOne("d", "skill", "copied-skill", copiedDir)
+	in.uninstallOne("d", "skill", copiedDir)
 
 	if _, err := os.Lstat(copiedDir); !os.IsNotExist(err) {
 		t.Fatalf("expected copied tree to be fully removed, Lstat err = %v", err)
 	}
+
 	if _, ok := lock.Owns(copiedDir); ok {
 		t.Fatal("expected lockfile entry for the removed copy-mode tree to be dropped")
 	}
 }
 
 func TestUninstallDomainCopyModeRemovesOnlyThisDomainsItems(t *testing.T) {
+	t.Parallel()
+
 	harnessRoot := t.TempDir()
 	for _, dom := range []string{"alpha", "beta"} {
 		skillDir := filepath.Join(harnessRoot, "domains", dom, "skills", dom+"-skill")
 		if err := os.MkdirAll(skillDir, 0o755); err != nil {
 			t.Fatal(err)
 		}
+
 		if err := os.WriteFile(filepath.Join(skillDir, "SKILL.md"), []byte("content"), 0o644); err != nil {
 			t.Fatal(err)
 		}
+
 		if err := os.WriteFile(filepath.Join(harnessRoot, "domains", dom, "manifest.yaml"), []byte("name: "+dom+"\ndescription: d\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
+
 	reg, err := harness.LoadRegistry(harnessRoot)
 	if err != nil {
 		t.Fatalf("LoadRegistry: %v", err)
@@ -110,12 +123,14 @@ func TestUninstallDomainCopyModeRemovesOnlyThisDomainsItems(t *testing.T) {
 	if err := in.InstallDomain(reg, "alpha", true); err != nil {
 		t.Fatalf("InstallDomain alpha: %v", err)
 	}
+
 	if err := in.InstallDomain(reg, "beta", true); err != nil {
 		t.Fatalf("InstallDomain beta: %v", err)
 	}
 
 	sharedDir := filepath.Join(projectRoot, ".claude", "skills")
 	alphaItem := filepath.Join(sharedDir, "alpha-skill")
+
 	betaItem := filepath.Join(sharedDir, "beta-skill")
 	for _, p := range []string{alphaItem, betaItem} {
 		if _, err := os.Stat(p); err != nil {
@@ -130,18 +145,23 @@ func TestUninstallDomainCopyModeRemovesOnlyThisDomainsItems(t *testing.T) {
 	if _, err := os.Lstat(alphaItem); !os.IsNotExist(err) {
 		t.Fatalf("expected alpha's copy-mode item to be removed, Lstat err = %v", err)
 	}
+
 	if _, err := os.Stat(betaItem); err != nil {
 		t.Fatalf("beta's item in the shared directory must survive alpha's uninstall: %v", err)
 	}
+
 	if _, ok := lock.Find("alpha", "skills", ""); ok {
 		t.Fatal("expected alpha's whole-directory lockfile entry to be dropped")
 	}
+
 	if _, ok := lock.Find("beta", "skills", ""); !ok {
 		t.Fatal("expected beta's whole-directory lockfile entry to remain")
 	}
 }
 
 func TestRequiresBinGating(t *testing.T) {
+	t.Parallel()
+
 	const missingBin = "as-skill-test-definitely-nonexistent-binary-xyz"
 	if _, err := exec.LookPath(missingBin); err == nil {
 		t.Skipf("test binary %q unexpectedly found on $PATH", missingBin)
@@ -153,6 +173,8 @@ func TestRequiresBinGating(t *testing.T) {
 	dir := t.TempDir()
 
 	t.Run("strict explicit domain hard-errors", func(t *testing.T) {
+		t.Parallel()
+
 		in := &Installer{HarnessRoot: dir, ProjectRoot: dir, Mode: "copy", Lock: &lockfile.Lockfile{}}
 		if err := in.InstallDomain(reg, "testdomain", true); err == nil {
 			t.Fatal("expected strict install to fail when the required binary is missing")
@@ -160,10 +182,13 @@ func TestRequiresBinGating(t *testing.T) {
 	})
 
 	t.Run("warn-and-skip in all mode returns nil", func(t *testing.T) {
+		t.Parallel()
+
 		in := &Installer{HarnessRoot: dir, ProjectRoot: dir, Mode: "copy", Lock: &lockfile.Lockfile{}}
 		if err := in.InstallDomain(reg, "testdomain", false); err != nil {
 			t.Fatalf("expected warn-and-skip install to return nil, got %v", err)
 		}
+
 		if len(in.Lock.Entries) != 0 {
 			t.Fatalf("expected nothing to be installed/recorded, got %d lockfile entries", len(in.Lock.Entries))
 		}
@@ -171,16 +196,20 @@ func TestRequiresBinGating(t *testing.T) {
 }
 
 func TestRequiresBinGatingSkillOwnerDomainAlwaysStrict(t *testing.T) {
+	t.Parallel()
+
 	const missingBin = "as-skill-test-definitely-nonexistent-binary-xyz"
 	if _, err := exec.LookPath(missingBin); err == nil {
 		t.Skipf("test binary %q unexpectedly found on $PATH", missingBin)
 	}
 
 	harnessRoot := t.TempDir()
+
 	skillDir := filepath.Join(harnessRoot, "domains", "testdomain", "skills", "myskill")
 	if err := os.MkdirAll(skillDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
+
 	if err := os.WriteFile(filepath.Join(skillDir, "SKILL.md"), []byte("---\nname: myskill\n---\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}

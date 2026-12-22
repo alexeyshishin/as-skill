@@ -1,68 +1,62 @@
 package iostreams
 
 import (
+	"bytes"
+	"io"
 	"os"
 	"testing"
 )
 
-func swap(t *testing.T, target **os.File) *os.File {
-	t.Helper()
-	r, w, err := os.Pipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	old := *target
-	*target = w
-	t.Cleanup(func() { *target = old; r.Close(); w.Close() })
-	return r
-}
+func TestLazyWriterResolvesTargetOnEveryWrite(t *testing.T) {
+	t.Parallel()
 
-func readN(t *testing.T, r *os.File, n int) string {
-	t.Helper()
-	b := make([]byte, n)
-	m, err := r.Read(b)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b[:m])
-}
+	var first, second bytes.Buffer
 
-func TestStdFollowsSwappedFiles(t *testing.T) {
-	s := Std()
-	ro := swap(t, &os.Stdout)
-	re := swap(t, &os.Stderr)
-	s.Stdout().Write([]byte("out"))
-	s.Stderr().Write([]byte("err"))
-	if got := readN(t, ro, 3); got != "out" {
-		t.Fatalf("stdout = %q", got)
-	}
-	if got := readN(t, re, 3); got != "err" {
-		t.Fatalf("stderr = %q", got)
+	current := &first
+	w := lazyWriter{target: func() io.Writer { return current }}
+
+	_, _ = w.Write([]byte("one"))
+	current = &second
+	_, _ = w.Write([]byte("two"))
+
+	if first.String() != "one" || second.String() != "two" {
+		t.Fatalf("first = %q, second = %q", first.String(), second.String())
 	}
 }
 
-func TestZeroValueFallsBackToStd(t *testing.T) {
-	var s IOStreams
-	ro := swap(t, &os.Stdout)
-	re := swap(t, &os.Stderr)
-	s.Stdout().Write([]byte("a"))
-	s.Stderr().Write([]byte("b"))
-	if got := readN(t, ro, 1); got != "a" {
-		t.Fatalf("stdout = %q", got)
-	}
-	if got := readN(t, re, 1); got != "b" {
-		t.Fatalf("stderr = %q", got)
-	}
-	var np *IOStreams
-	if np.Stdout() == nil || np.Stderr() == nil || np.Stdin() == nil {
-		t.Fatal("nil receiver returned nil stream")
+func TestStdAndZeroValueUseProcessStreams(t *testing.T) {
+	t.Parallel()
+
+	var (
+		zero    IOStreams
+		missing *IOStreams
+	)
+
+	for _, s := range []*IOStreams{Std(), &zero, missing} {
+		out, ok := s.Stdout().(lazyWriter)
+		if !ok || out.target() != os.Stdout {
+			t.Fatalf("stdout = %#v", s.Stdout())
+		}
+
+		errw, ok := s.Stderr().(lazyWriter)
+		if !ok || errw.target() != os.Stderr {
+			t.Fatalf("stderr = %#v", s.Stderr())
+		}
+
+		if s.Stdin() == nil {
+			t.Fatal("nil stdin")
+		}
 	}
 }
 
 func TestTestBuffersSeparate(t *testing.T) {
-	s, out, errb := Test()
-	s.Stdout().Write([]byte("o"))
-	s.Stderr().Write([]byte("e"))
+	t.Parallel()
+
+	sBufs := Test()
+	s, out, errb := sBufs.IO, sBufs.Out, sBufs.Err
+	_, _ = s.Stdout().Write([]byte("o"))
+	_, _ = s.Stderr().Write([]byte("e"))
+
 	if out.String() != "o" || errb.String() != "e" {
 		t.Fatalf("out=%q err=%q", out, errb)
 	}

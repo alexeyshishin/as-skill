@@ -75,10 +75,23 @@ const verifiedDate = "2026-10-27"
 
 const codexVerifiedDate = "2026-11-17"
 
-var order = []ID{Claude, Codex, Cursor, OpenCode}
+const minSharedLocations = 2
 
-var table = map[ID]Platform{
-	Claude: {
+func platformOrder() []ID {
+	return []ID{Claude, Codex, Cursor, OpenCode}
+}
+
+func platformTable() map[ID]Platform {
+	return map[ID]Platform{
+		Claude:   claudePlatform(),
+		Codex:    codexPlatform(),
+		Cursor:   cursorPlatform(),
+		OpenCode: opencodePlatform(),
+	}
+}
+
+func claudePlatform() Platform {
+	return Platform{
 		ID:            Claude,
 		SkillDirsRead: []string{ClaudeSkillsLoc},
 		Agents:        AgentSpec{Dir: ".claude/agents", Ext: ".md", Format: AgentClaudeLink},
@@ -93,8 +106,11 @@ var table = map[ID]Platform{
 		Verified: map[string]string{
 			"skills": verifiedDate, "agents": verifiedDate, "rules": verifiedDate, "hooks": verifiedDate,
 		},
-	},
-	Codex: {
+	}
+}
+
+func codexPlatform() Platform {
+	return Platform{
 		ID:            Codex,
 		SkillDirsRead: []string{".agents/skills"},
 		Agents:        AgentSpec{Dir: ".codex/agents", Ext: ".toml", Format: AgentCodexTOML},
@@ -103,13 +119,23 @@ var table = map[ID]Platform{
 			Dir:        ".codex/hooks",
 			ConfigFile: ".codex/hooks.json",
 			Schema:     HooksCodex,
-			EventMap:   map[string][]string{},
+			EventMap: map[string][]string{
+				"Stop":         {"Stop"},
+				"SessionStart": {"SessionStart"},
+				"SessionEnd":   {"SessionEnd"},
+				"PostToolUse":  {"PostToolUse"},
+			},
 		},
-		InstructionFile:    "AGENTS.md",
-		Verified:           map[string]string{"skills": codexVerifiedDate, "agents": codexVerifiedDate, "rules": codexVerifiedDate, "hooks": codexVerifiedDate},
+		InstructionFile: "AGENTS.md",
+		Verified: map[string]string{
+			"skills": codexVerifiedDate, "agents": codexVerifiedDate, "rules": codexVerifiedDate, "hooks": codexVerifiedDate,
+		},
 		ReservedAgentNames: []string{"default", "worker", "explorer"},
-	},
-	Cursor: {
+	}
+}
+
+func cursorPlatform() Platform {
+	return Platform{
 		ID:            Cursor,
 		SkillDirsRead: []string{".agents/skills", ".cursor/skills", ClaudeSkillsLoc, ".codex/skills"},
 		Agents:        AgentSpec{Dir: ".cursor/agents", Ext: ".md", Format: AgentCursorMD},
@@ -127,8 +153,11 @@ var table = map[ID]Platform{
 		},
 		InstructionFile: "AGENTS.md",
 		Verified:        map[string]string{"skills": "", "agents": "", "rules": "", "hooks": ""},
-	},
-	OpenCode: {
+	}
+}
+
+func opencodePlatform() Platform {
+	return Platform{
 		ID:            OpenCode,
 		SkillDirsRead: []string{".opencode/skills", ClaudeSkillsLoc, ".agents/skills"},
 		Agents:        AgentSpec{Dir: ".opencode/agents", Ext: ".md", Format: AgentOpenCodeMD},
@@ -140,65 +169,76 @@ var table = map[ID]Platform{
 		InstructionFile:    "AGENTS.md",
 		Verified:           map[string]string{"skills": "", "agents": "", "rules": "", "hooks": ""},
 		ReservedAgentNames: []string{"build", "plan", "general", "explore"},
-	},
-}
-
-func init() {
-	c := table[Codex]
-	for _, e := range []string{"Stop", "SessionStart", "SessionEnd", "PostToolUse"} {
-		c.Hooks.EventMap[e] = []string{e}
 	}
-	table[Codex] = c
 }
 
 func IDs() []ID {
-	return append([]ID(nil), order...)
+	return append([]ID(nil), platformOrder()...)
 }
 
 func Get(id ID) (Platform, bool) {
-	p, ok := table[id]
+	p, ok := platformTable()[id]
+
 	return p, ok
 }
 
 func ValidList() string {
-	s := make([]string, len(order))
-	for i, id := range order {
+	s := make([]string, len(platformOrder()))
+	for i, id := range platformOrder() {
 		s[i] = string(id)
 	}
+
 	return strings.Join(s, ", ")
 }
 
 func ParsePlatforms(vals []string) ([]ID, error) {
 	seen := map[ID]bool{}
+
 	for _, v := range vals {
 		for _, tok := range strings.Split(v, ",") {
-			tok = strings.ToLower(strings.TrimSpace(tok))
-			if tok == "" {
-				continue
+			if err := markToken(seen, tok); err != nil {
+				return nil, err
 			}
-			if tok == "all" {
-				for _, id := range order {
-					seen[id] = true
-				}
-				continue
-			}
-			id := ID(tok)
-			if _, ok := table[id]; !ok {
-				return nil, fmt.Errorf("unknown platform %q (valid: %s, all)", tok, ValidList())
-			}
-			seen[id] = true
 		}
 	}
+
 	if len(seen) == 0 {
 		return []ID{Claude}, nil
 	}
+
 	var out []ID
-	for _, id := range order {
+
+	for _, id := range platformOrder() {
 		if seen[id] {
 			out = append(out, id)
 		}
 	}
+
 	return out, nil
+}
+
+func markToken(seen map[ID]bool, raw string) error {
+	tok := strings.ToLower(strings.TrimSpace(raw))
+	if tok == "" {
+		return nil
+	}
+
+	if tok == "all" {
+		for _, id := range platformOrder() {
+			seen[id] = true
+		}
+
+		return nil
+	}
+
+	id := ID(tok)
+	if _, ok := platformTable()[id]; !ok {
+		return fmt.Errorf("unknown platform %q (valid: %s, all)", tok, ValidList())
+	}
+
+	seen[id] = true
+
+	return nil
 }
 
 func SkillLocations(ids []ID) (map[string][]ID, []ID) {
@@ -206,17 +246,26 @@ func SkillLocations(ids []ID) (map[string][]ID, []ID) {
 	if len(ids) == 0 {
 		return locs, nil
 	}
+
+	placeSkills(locs, ids)
+
+	return locs, sharedSkillOwners(ids, locs)
+}
+
+func placeSkills(locs map[string][]ID, ids []ID) {
 	hasClaude := slices.Contains(ids, Claude)
-	for _, id := range order {
+
+	for _, id := range platformOrder() {
 		if !slices.Contains(ids, id) {
 			continue
 		}
+
 		switch id {
 		case Claude:
 			locs[ClaudeSkillsLoc] = append(locs[ClaudeSkillsLoc], id)
 		case Codex:
 			locs[".agents/skills"] = append(locs[".agents/skills"], id)
-		default:
+		case Cursor, OpenCode:
 			if hasClaude {
 				locs[ClaudeSkillsLoc] = append(locs[ClaudeSkillsLoc], id)
 			} else {
@@ -224,24 +273,34 @@ func SkillLocations(ids []ID) (map[string][]ID, []ID) {
 			}
 		}
 	}
+}
+
+func sharedSkillOwners(ids []ID, locs map[string][]ID) []ID {
 	var dup []ID
+
 	for _, id := range []ID{Cursor, OpenCode} {
 		if !slices.Contains(ids, id) {
 			continue
 		}
+
 		n := 0
+
 		for loc := range locs {
-			for _, d := range table[id].SkillDirsRead {
+			for _, d := range platformTable()[id].SkillDirsRead {
 				if d == loc {
 					n++
+
 					break
 				}
 			}
 		}
-		if n >= 2 {
+
+		if n >= minSharedLocations {
 			dup = append(dup, id)
 		}
 	}
+
 	sort.Slice(dup, func(i, j int) bool { return dup[i] < dup[j] })
-	return locs, dup
+
+	return dup
 }

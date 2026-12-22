@@ -14,171 +14,270 @@ import (
 
 func recordedPlatforms(rows []lockfile.Entry) []platform.ID {
 	seen := map[string]bool{}
-	for _, e := range rows {
+
+	for i := range rows {
+		e := &rows[i]
 		for _, p := range e.Platforms {
 			seen[p] = true
 		}
 	}
+
 	var out []platform.ID
+
 	for _, id := range platform.IDs() {
 		if seen[string(id)] {
 			out = append(out, id)
 		}
 	}
+
 	if len(out) == 0 {
 		return []platform.ID{platform.Claude}
 	}
+
 	return out
+}
+
+type removeRun struct {
+	d           Deps
+	opts        addOpts
+	dlg         bool
+	pr          prompt.Prompter
+	nameArgs    bool
+	projectRoot string
+	harnessRoot string
+	prevProj    string
+	names       []string
+	prevNames   []string
+	prevPlats   []platform.ID
+	lock        *lockfile.Lockfile
+	targets     []install.RemoveTarget
+	reg         *harness.Registry
+	plats       []platform.ID
 }
 
 func runRemove(args []string, d Deps) error {
 	ios := d.IO
+
 	opts, err := parseAddArgs("remove", args)
 	if err != nil {
 		return err
 	}
+
 	if opts.help {
 		printUsage(ios.Stdout())
+
 		return nil
 	}
+
 	dlg := wantDialog(d, opts)
-	if !dlg && (len(opts.names) == 0 || !(opts.yes || opts.dryRun)) {
+	if !dlg && (len(opts.names) == 0 || (!opts.yes && !opts.dryRun)) {
 		return gateError(opts)
 	}
-	var (
-		projectRoot, harnessRoot string
-		prevProj                 string
-		prevNames                []string
-		prevPlats                []platform.ID
-		lock                     *lockfile.Lockfile
-		targets                  []install.RemoveTarget
-		reg                      *harness.Registry
-		plats                    []platform.ID
-	)
-	var pr prompt.Prompter
+
+	r := &removeRun{d: d, opts: opts, dlg: dlg, nameArgs: len(opts.names) > 0, names: opts.names}
 	if dlg {
-		pr = d.newPrompter()
+		r.pr = d.newPrompter()
 	}
-	nameArgs := len(opts.names) > 0
-	names := opts.names
+
 	err = runSteps([]func() (bool, error){
-		func() (bool, error) {
-			var err error
-			if !dlg {
-				projectRoot, err = resolveProject(opts.project)
-				return false, err
-			}
-			projectRoot, err = askProject(pr, opts, prevProj)
-			if err == nil {
-				prevProj = projectRoot
-			}
-			return !opts.projectSet, err
-		},
-		func() (bool, error) {
-			var err error
-			lock, err = lockfile.Load(projectRoot)
-			return false, err
-		},
-		func() (bool, error) {
-			if !dlg || nameArgs {
-				return false, nil
-			}
-			var err error
-			if names, err = askRemoveNames(pr, lock, projectRoot, prevNames); err != nil {
-				return true, err
-			}
-			prevNames = names
-			return true, nil
-		},
-		func() (bool, error) {
-			var err error
-			targets, err = install.ResolveRemoveTargets(lock, projectRoot, names)
-			if err != nil {
-				return false, err
-			}
-			var herr error
-			harnessRoot, herr = d.Locator.Locate(opts.harnessRoot)
-			reg = nil
-			if herr == nil {
-				r, rerr := harness.LoadRegistry(harnessRoot)
-				if rerr == nil {
-					reg = r
-				} else if opts.harnessRoot != "" {
-					return false, fmt.Errorf("remove: --harness-root rejected: %w", rerr)
-				}
-			} else if opts.harnessRoot != "" {
-				return false, fmt.Errorf("remove: --harness-root rejected: %w", herr)
-			}
-			return false, nil
-		},
-		func() (bool, error) {
-			var allRows []lockfile.Entry
-			for _, t := range targets {
-				allRows = append(allRows, t.Rows...)
-				allRows = append(allRows, t.Cover...)
-			}
-			if len(opts.agents) > 0 {
-				var err error
-				plats, err = platform.ParsePlatforms(opts.agents)
-				return false, err
-			}
-			plats = recordedPlatforms(allRows)
-			if dlg && len(plats) > 1 {
-				var err error
-				if plats, err = askRemovePlatforms(pr, plats, prevPlats); err != nil {
-					return true, err
-				}
-				prevPlats = plats
-				return true, nil
-			}
-			return false, nil
-		},
-		func() (bool, error) {
-			if dlg && !opts.dryRun {
-				return true, confirm(pr, "Remove?", removeSummary(projectRoot, names, plats))
-			}
-			return false, nil
-		},
+		r.stepProject, r.stepLoadLock, r.stepNames, r.stepTargets, r.stepPlatforms, r.stepConfirm,
 	})
-	prompt.Close(pr)
+
+	prompt.Close(r.pr)
+
 	if err != nil {
 		return err
 	}
-	opts.names = names
-	if reg == nil {
-		fmt.Fprintln(ios.Stderr(), "as-skill: note: harness checkout not found; removing files and lockfile rows only (hook registrations and AGENTS.md blocks are left in place)")
+
+	return r.apply()
+}
+
+func (r *removeRun) stepProject() (bool, error) {
+	if !r.dlg {
+		var err error
+
+		r.projectRoot, err = resolveProject(r.opts.project)
+
+		return false, err
 	}
-	fmt.Fprintf(ios.Stdout(), "platforms: %s\n", strings.Join(platformDirNames(plats), ", "))
+
+	var err error
+
+	r.projectRoot, err = askProject(r.pr, r.opts, r.prevProj)
+	if err == nil {
+		r.prevProj = r.projectRoot
+	}
+
+	return !r.opts.projectSet, err
+}
+
+func (r *removeRun) stepLoadLock() (bool, error) {
+	var err error
+
+	r.lock, err = lockfile.Load(r.projectRoot)
+
+	return false, err
+}
+
+func (r *removeRun) stepNames() (bool, error) {
+	if !r.dlg || r.nameArgs {
+		return false, nil
+	}
+
+	var err error
+	if r.names, err = askRemoveNames(r.pr, r.lock, r.projectRoot, r.prevNames); err != nil {
+		return true, err
+	}
+
+	r.prevNames = r.names
+
+	return true, nil
+}
+
+func (r *removeRun) stepTargets() (bool, error) {
+	var err error
+
+	r.targets, err = install.ResolveRemoveTargets(r.lock, r.projectRoot, r.names)
+	if err != nil {
+		return false, err
+	}
+
+	return false, r.locateHarness()
+}
+
+func (r *removeRun) locateHarness() error {
+	var herr error
+
+	r.harnessRoot, herr = r.d.Locator.Locate(r.opts.harnessRoot)
+	r.reg = nil
+
+	if herr != nil {
+		if r.opts.harnessRoot != "" {
+			return fmt.Errorf("remove: --harness-root rejected: %w", herr)
+		}
+
+		return nil
+	}
+
+	reg, rerr := harness.LoadRegistry(r.harnessRoot)
+	if rerr != nil {
+		if r.opts.harnessRoot != "" {
+			return fmt.Errorf("remove: --harness-root rejected: %w", rerr)
+		}
+
+		return nil
+	}
+
+	r.reg = reg
+
+	return nil
+}
+
+func (r *removeRun) stepPlatforms() (bool, error) {
+	var allRows []lockfile.Entry
+
+	for _, t := range r.targets {
+		allRows = append(allRows, t.Rows...)
+		allRows = append(allRows, t.Cover...)
+	}
+
+	if len(r.opts.agents) > 0 {
+		var err error
+
+		r.plats, err = platform.ParsePlatforms(r.opts.agents)
+
+		return false, err
+	}
+
+	r.plats = recordedPlatforms(allRows)
+
+	if r.dlg && len(r.plats) > 1 {
+		var err error
+		if r.plats, err = askRemovePlatforms(r.pr, r.plats, r.prevPlats); err != nil {
+			return true, err
+		}
+
+		r.prevPlats = r.plats
+
+		return true, nil
+	}
+
+	return false, nil
+}
+
+func (r *removeRun) stepConfirm() (bool, error) {
+	if r.dlg && !r.opts.dryRun {
+		return true, confirm(r.pr, "Remove?", removeSummary(r.projectRoot, r.names, r.plats))
+	}
+
+	return false, nil
+}
+
+func (r *removeRun) apply() error {
+	ios := r.d.IO
+
+	r.announce()
 
 	in := &install.Installer{
-		HarnessRoot: harnessRoot, ProjectRoot: projectRoot,
-		DryRun: opts.dryRun, Lock: lock, Platforms: plats,
+		HarnessRoot: r.harnessRoot, ProjectRoot: r.projectRoot,
+		DryRun: r.opts.dryRun, Lock: r.lock, Platforms: r.plats,
 		Reporter: install.Reporter{IO: ios},
 	}
-	plan, err := in.RemovePlan(reg, targets)
+
+	plan, err := in.RemovePlan(r.reg, r.targets)
 	if err != nil {
 		return err
 	}
+
 	if err := plan.Validate(); err != nil {
 		return err
 	}
+
 	runErr := in.Apply(plan)
-	if !opts.dryRun {
-		if err := lock.Save(projectRoot); err != nil {
-			if runErr != nil {
-				return runErr
-			}
-			return fmt.Errorf("saving lockfile: %w", err)
-		}
+
+	if err := r.persistLock(runErr); err != nil {
+		return err
 	}
+
 	if runErr != nil {
 		return runErr
 	}
+
 	if err := plan.Problems(); err != nil {
 		return err
 	}
-	for _, id := range plats {
-		fmt.Fprintf(ios.Stdout(), "done -> %s\n", filepath.Join(projectRoot, "."+string(id)))
+
+	for _, id := range r.plats {
+		_, _ = fmt.Fprintf(ios.Stdout(), "done -> %s\n", filepath.Join(r.projectRoot, "."+string(id)))
 	}
+
+	return nil
+}
+
+func (r *removeRun) announce() {
+	ios := r.d.IO
+
+	if r.reg == nil {
+		_, _ = fmt.Fprintln(ios.Stderr(),
+			"as-skill: note: harness checkout not found; removing files and lockfile rows only "+
+				"(hook registrations and AGENTS.md blocks are left in place)")
+	}
+
+	_, _ = fmt.Fprintf(ios.Stdout(), "platforms: %s\n", strings.Join(platformDirNames(r.plats), ", "))
+}
+
+func (r *removeRun) persistLock(runErr error) error {
+	if r.opts.dryRun {
+		return nil
+	}
+
+	if err := r.lock.Save(r.projectRoot); err != nil {
+		if runErr != nil {
+			return runErr
+		}
+
+		return fmt.Errorf("saving lockfile: %w", err)
+	}
+
 	return nil
 }

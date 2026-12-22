@@ -30,38 +30,49 @@ const registeredSettings = `{
   "model": "opus"
 }`
 
-func hooksHarness(t *testing.T) (*harness.Registry, string) {
+func hooksHarness(t *testing.T) harnessFixture {
 	t.Helper()
 	harnessRoot := t.TempDir()
+
 	hooksDir := filepath.Join(harnessRoot, "domains", "alpha", "hooks")
 	if err := os.MkdirAll(hooksDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
+
 	for _, f := range []string{"gate.sh", "load.sh", "fmt.sh"} {
 		if err := os.WriteFile(filepath.Join(hooksDir, f), []byte("#!/bin/sh\n"), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
+
 	if err := os.WriteFile(filepath.Join(harnessRoot, "domains", "alpha", "manifest.yaml"), []byte("name: alpha\ndescription: d\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+
 	reg, err := harness.LoadRegistry(harnessRoot)
 	if err != nil {
 		t.Fatalf("LoadRegistry: %v", err)
 	}
-	return reg, harnessRoot
+
+	return harnessFixture{reg: reg, root: harnessRoot}
 }
 
 func TestUninstallDomainUnregistersItsHooksFromSettings(t *testing.T) {
+	t.Parallel()
+
 	for _, mode := range []string{"copy", "link"} {
 		t.Run(mode, func(t *testing.T) {
-			reg, harnessRoot := hooksHarness(t)
+			t.Parallel()
+			fx := hooksHarness(t)
+			reg, harnessRoot := fx.reg, fx.root
 			projectRoot := t.TempDir()
 			lock := &lockfile.Lockfile{}
+
 			in := &Installer{HarnessRoot: harnessRoot, ProjectRoot: projectRoot, Mode: lockfile.Mode(mode), Lock: lock}
 			if err := in.InstallDomain(reg, "alpha", true); err != nil {
 				t.Fatalf("InstallDomain: %v", err)
 			}
+
 			settings := filepath.Join(projectRoot, ".claude", "settings.json")
 			if err := os.WriteFile(settings, []byte(registeredSettings), 0o640); err != nil {
 				t.Fatal(err)
@@ -74,6 +85,7 @@ func TestUninstallDomainUnregistersItsHooksFromSettings(t *testing.T) {
 			if err := dry.UninstallDomain(reg, "alpha"); err != nil {
 				t.Fatalf("UninstallDomain dry-run: %v", err)
 			}
+
 			if data, _ := os.ReadFile(settings); string(data) != registeredSettings {
 				t.Fatalf("--dry-run must not touch settings.json, got:\n%s", data)
 			}
@@ -81,23 +93,28 @@ func TestUninstallDomainUnregistersItsHooksFromSettings(t *testing.T) {
 			if err := in.UninstallDomain(reg, "alpha"); err != nil {
 				t.Fatalf("UninstallDomain: %v", err)
 			}
+
 			data, err := os.ReadFile(settings)
 			if err != nil {
 				t.Fatal(err)
 			}
+
 			for _, gone := range []string{"load.sh", "gate.sh", "fmt.sh"} {
 				if strings.Contains(string(data), gone) {
 					t.Errorf("expected the %s registration to be gone, got:\n%s", gone, data)
 				}
 			}
+
 			for _, kept := range []string{"foreign.sh", "echo mine", `"model": "opus"`, `"allow"`} {
 				if !strings.Contains(string(data), kept) {
 					t.Errorf("expected %q to survive, got:\n%s", kept, data)
 				}
 			}
+
 			if fi, _ := os.Stat(settings); fi.Mode().Perm() != 0o640 {
 				t.Errorf("expected settings.json mode 0640 to be preserved, got %v", fi.Mode().Perm())
 			}
+
 			if left, _ := filepath.Glob(filepath.Join(projectRoot, ".claude", "settings.json.*")); len(left) != 0 {
 				t.Errorf("temp files left behind: %v", left)
 			}
@@ -106,26 +123,35 @@ func TestUninstallDomainUnregistersItsHooksFromSettings(t *testing.T) {
 }
 
 func TestUninstallDomainWithoutSettingsOrBrokenSettingsStillUninstalls(t *testing.T) {
+	t.Parallel()
+
 	for name, content := range map[string]*string{"absent": nil, "broken": ptr("{oops")} {
 		t.Run(name, func(t *testing.T) {
-			reg, harnessRoot := hooksHarness(t)
+			t.Parallel()
+			fx := hooksHarness(t)
+			reg, harnessRoot := fx.reg, fx.root
 			projectRoot := t.TempDir()
+
 			in := &Installer{HarnessRoot: harnessRoot, ProjectRoot: projectRoot, Mode: "copy", Lock: &lockfile.Lockfile{}}
 			if err := in.InstallDomain(reg, "alpha", true); err != nil {
 				t.Fatal(err)
 			}
+
 			settings := filepath.Join(projectRoot, ".claude", "settings.json")
 			if content != nil {
 				if err := os.WriteFile(settings, []byte(*content), 0o644); err != nil {
 					t.Fatal(err)
 				}
 			}
+
 			if err := in.UninstallDomain(reg, "alpha"); err != nil {
 				t.Fatalf("UninstallDomain: %v", err)
 			}
+
 			if _, err := os.Lstat(filepath.Join(projectRoot, ".claude", "hooks", "gate.sh")); !os.IsNotExist(err) {
 				t.Fatalf("hook file should be gone, Lstat err = %v", err)
 			}
+
 			data, err := os.ReadFile(settings)
 			switch {
 			case content == nil && !os.IsNotExist(err):

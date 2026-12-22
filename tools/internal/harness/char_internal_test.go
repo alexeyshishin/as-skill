@@ -39,32 +39,42 @@ var manifestSynthetic = map[string]string{
 
 func charManifestResult(data []byte) string {
 	f := filepath.Join(os.TempDir(), fmt.Sprintf("char-%d-manifest.yaml", os.Getpid()))
-	defer os.Remove(f)
+	defer func() { _ = os.Remove(f) }()
+
 	if err := os.WriteFile(f, data, 0o644); err != nil {
 		return "WRITE ERR " + err.Error()
 	}
+
 	m, err := ParseManifest(f)
 	if err != nil {
 		return "ERR " + strings.ReplaceAll(err.Error(), f, "<path>")
 	}
+
 	b, _ := json.Marshal(m)
+
 	return string(b)
 }
 
 func TestParseManifestRealFiles(t *testing.T) {
-	real, _ := filepath.Glob("../../../domains/*/manifest.yaml")
-	if len(real) == 0 {
+	t.Parallel()
+
+	manifests, _ := filepath.Glob("../../../domains/*/manifest.yaml")
+	if len(manifests) == 0 {
 		t.Fatal("no real manifests found")
 	}
-	for _, p := range real {
+
+	for _, p := range manifests {
 		m, err := ParseManifest(p)
 		if err != nil {
 			t.Errorf("%s: %v", p, err)
+
 			continue
 		}
+
 		if dir := filepath.Base(filepath.Dir(p)); m.Name != dir {
 			t.Errorf("%s: name %q != %q", p, m.Name, dir)
 		}
+
 		if len(m.Targets) == 0 {
 			t.Errorf("%s: no targets", p)
 		}
@@ -72,31 +82,42 @@ func TestParseManifestRealFiles(t *testing.T) {
 }
 
 func TestCharacterizeParseManifest(t *testing.T) {
+	t.Parallel()
+
 	got := map[string]string{}
 	for k, v := range manifestSynthetic {
 		got["syn:"+k] = charManifestResult([]byte(v))
 	}
+
 	keys := make([]string, 0, len(got))
 	for k := range got {
 		keys = append(keys, k)
 	}
+
 	sort.Strings(keys)
+
 	var sb strings.Builder
 	for _, k := range keys {
 		sb.WriteString(k + "\t" + got[k] + "\n")
 	}
+
 	golden := filepath.Join("testdata", "manifest_char.golden")
+
 	if *updateChar {
-		os.MkdirAll("testdata", 0o755)
+		_ = os.MkdirAll("testdata", 0o755)
+
 		if err := os.WriteFile(golden, []byte(sb.String()), 0o644); err != nil {
 			t.Fatal(err)
 		}
+
 		return
 	}
+
 	want, err := os.ReadFile(golden)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if string(want) != sb.String() {
 		wl, gl := strings.Split(string(want), "\n"), strings.Split(sb.String(), "\n")
 		for i := 0; i < len(wl) || i < len(gl); i++ {
@@ -104,9 +125,11 @@ func TestCharacterizeParseManifest(t *testing.T) {
 			if i < len(wl) {
 				w = wl[i]
 			}
+
 			if i < len(gl) {
 				g = gl[i]
 			}
+
 			if w != g {
 				t.Errorf("delta:\n old: %s\n new: %s", w, g)
 			}

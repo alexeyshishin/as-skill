@@ -14,7 +14,9 @@ type app struct {
 	last    string
 }
 
-func (a *app) Init() tea.Cmd { return nil }
+const minMatchRows = 2
+
+func (*app) Init() tea.Cmd { return nil }
 
 func (a *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch m := msg.(type) {
@@ -24,29 +26,40 @@ func (a *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case showMsg:
 		a.cur, a.crumbs, a.reply = m.s, m.crumbs, m.reply
 		a.fit()
-		return a, a.drain()
+
+		cmd := a.drain()
+
+		return a, cmd
 	case tea.KeyMsg:
 		a.pending = append(a.pending, m)
-		return a, a.drain()
+
+		cmd := a.drain()
+
+		return a, cmd
 	}
+
 	return a, nil
 }
 
 func (a *app) drain() tea.Cmd {
 	var cmds []tea.Cmd
+
 	for a.cur != nil && len(a.pending) > 0 {
 		k := a.pending[0]
+
 		a.pending = a.pending[1:]
 		if c := a.key(k); c != nil {
 			cmds = append(cmds, c)
 		}
 	}
+
 	return tea.Batch(cmds...)
 }
 
 func (a *app) finish(r result) {
 	a.last = a.render()
 	a.reply <- r
+
 	a.cur = nil
 }
 
@@ -55,11 +68,13 @@ func (a *app) fit() {
 	if s == nil {
 		return
 	}
+
 	rows := a.rows()
+
 	s.off = scrollOff(s.off, s.cursor, len(s.opts), rows)
 	if s.open {
 		mr := a.matchRows()
-		if mr < 2 {
+		if mr < minMatchRows {
 			s.hideMatches()
 		} else {
 			s.moff = scrollOff(s.moff, s.msel, len(s.matches), mr)
@@ -84,5 +99,6 @@ func (a *app) View() string {
 	if a.cur == nil && a.last != "" {
 		return a.last
 	}
+
 	return a.render()
 }

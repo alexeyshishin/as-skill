@@ -41,34 +41,45 @@ var sourceSynthetic = map[string]string{
 }
 
 func TestParseSourceRealFiles(t *testing.T) {
+	t.Parallel()
+
 	var files []string
+
 	for _, pat := range []string{"../../../domains/*/skills/*/SKILL.md", "../../../domains/*/agents/*.md"} {
 		m, _ := filepath.Glob(pat)
 		files = append(files, m...)
 	}
+
 	if len(files) == 0 {
 		t.Fatal("no real sources found")
 	}
+
 	for _, p := range files {
 		data, err := os.ReadFile(p)
 		if err != nil {
 			t.Fatal(err)
 		}
+
 		s, err := parseSource(data)
 		if err != nil {
 			t.Errorf("%s: %v", p, err)
+
 			continue
 		}
+
 		stem := strings.TrimSuffix(filepath.Base(p), ".md")
 		if filepath.Base(p) == "SKILL.md" {
 			stem = filepath.Base(filepath.Dir(p))
 		}
+
 		if s.name != stem {
 			t.Errorf("%s: name %q != %q", p, s.name, stem)
 		}
+
 		if strings.TrimSpace(s.description) == "" {
 			t.Errorf("%s: empty description", p)
 		}
+
 		if strings.TrimSpace(s.body) == "" {
 			t.Errorf("%s: empty body", p)
 		}
@@ -76,38 +87,50 @@ func TestParseSourceRealFiles(t *testing.T) {
 }
 
 func TestCharacterizeParseSource(t *testing.T) {
+	t.Parallel()
+
 	got := map[string]string{}
+
 	res := func(data []byte) string {
 		s, err := parseSource(data)
 		if err != nil {
 			return "ERR " + err.Error()
 		}
+
 		b, _ := json.Marshal(map[string]string{"name": s.name, "description": s.description, "model": s.model, "effort": s.effort, "body": s.body})
+
 		return string(b)
 	}
 	for k, v := range sourceSynthetic {
 		got["syn:"+k] = res([]byte(v))
 	}
+
 	keys := make([]string, 0, len(got))
 	for k := range got {
 		keys = append(keys, k)
 	}
+
 	sort.Strings(keys)
+
 	var sb strings.Builder
 	for _, k := range keys {
 		sb.WriteString(k + "\t" + got[k] + "\n")
 	}
+
 	golden := filepath.Join("testdata", "source_char.golden")
 	if *updateChar {
 		if err := os.WriteFile(golden, []byte(sb.String()), 0o644); err != nil {
 			t.Fatal(err)
 		}
+
 		return
 	}
+
 	want, err := os.ReadFile(golden)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if string(want) != sb.String() {
 		wl, gl := strings.Split(string(want), "\n"), strings.Split(sb.String(), "\n")
 		for i := 0; i < len(wl) || i < len(gl); i++ {
@@ -115,9 +138,11 @@ func TestCharacterizeParseSource(t *testing.T) {
 			if i < len(wl) {
 				w = wl[i]
 			}
+
 			if i < len(gl) {
 				g = gl[i]
 			}
+
 			if w != g {
 				t.Errorf("delta:\n old: %s\n new: %s", w, g)
 			}

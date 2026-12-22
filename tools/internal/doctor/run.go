@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/alexeyshishin/as-skill/tools/internal/fsys"
@@ -49,57 +50,17 @@ func entryLabel(e lockfile.Entry) string {
 	return fmt.Sprintf("%s/%s/%s", e.Domain, e.Kind, e.Name)
 }
 
+func (r *Result) add(sev Severity, code, entry, msg string) {
+	r.Findings = append(r.Findings, Finding{Severity: sev, Code: code, Entry: entry, Msg: msg})
+}
+
 func Run(in Input) (Result, error) {
 	var res Result
-	add := func(sev Severity, code, entry, msg string) {
-		res.Findings = append(res.Findings, Finding{Severity: sev, Code: code, Entry: entry, Msg: msg})
-	}
-	for _, e := range in.Entries {
+
+	for i := range in.Entries {
 		res.Checked++
-		label := entryLabel(e)
-		h := EntryHealth(e)
-		failed := h == HealthMissing || h == HealthBroken
-		if failed {
-			add(SeverityError, h, label, e.Path)
-		}
-		switch e.Mode {
-		case lockfile.ModeLink:
-			if in.HarnessOK && !fsys.PathExists(e.Source) {
-				add(SeverityError, HealthSourceGone, label, fmt.Sprintf("source %s no longer exists under harness root %s", e.Source, in.HarnessRoot))
-				failed = true
-			}
-		case lockfile.ModeRender:
-			if h == HealthMissing {
-				break
-			}
-			stale, drifted := RenderState(e)
-			if stale {
-				add(SeverityError, HealthStale, label, fmt.Sprintf("source %s changed since render; reinstall to refresh %s", e.Source, e.Path))
-				failed = true
-			}
-			if drifted {
-				add(SeverityError, HealthDrifted, label, fmt.Sprintf("%s was edited after render (generated file, not meant for hand edits)", e.Path))
-				failed = true
-			}
-		case lockfile.ModeCopy:
-			if h == HealthMissing || e.SHA256 == "" {
-				break
-			}
-			match, merr := CopyMatchesIn(in.Lock, e)
-			if errors.Is(merr, ErrCannotVerify) {
-				add(SeverityWarning, CannotVerify, label, "no recorded item list and the source checkout is gone; reinstall once with the current binary to fix")
-				break
-			}
-			if merr != nil {
-				add(SeverityWarning, "", label, fmt.Sprintf("could not hash %s: %v", e.Path, merr))
-				break
-			}
-			if !match {
-				add(SeverityError, HealthDrifted, label, "recomputed hash differs from the recorded SHA256 (ambiguous: the target may have been hand-edited, or the source in domains/ may have moved on since install — not disambiguated)")
-				failed = true
-			}
-		}
-		if failed {
+
+		if checkEntry(in, in.Entries[i], &res) {
 			res.Failed++
 		}
 	}
@@ -108,35 +69,131 @@ func Run(in Input) (Result, error) {
 	if err != nil {
 		return res, err
 	}
+
 	for _, p := range untracked {
-		add(SeverityError, HealthUntracked, p, "present on disk, no lockfile entry")
+		res.add(SeverityError, HealthUntracked, p, "present on disk, no lockfile entry")
 	}
+
 	res.Checked += len(untracked)
 	res.Failed += len(untracked)
 
 	for _, d := range Duplicates(in.ProjectRoot, in.Lock) {
-		add(SeverityWarning, DuplicateSkill, "", d)
+		res.add(SeverityWarning, DuplicateSkill, "", d)
 	}
+
 	for _, u := range UnverifiedCaps(in.Lock) {
-		add(SeverityWarning, Unverified, "", u)
+		res.add(SeverityWarning, Unverified, "", u)
 	}
+
 	if CodexHooksNeedTrust(in.ProjectRoot, in.Lock) {
-		add(SeverityWarning, HooksTrust, "", "codex hooks need trust: review in /hooks")
+		res.add(SeverityWarning, HooksTrust, "", "codex hooks need trust: review in /hooks")
 	}
+
 	return res, nil
 }
 
-func CodexHooksNeedTrust(projectRoot string, lock *lockfile.Lockfile) bool {
-	has := false
-	for _, p := range LockPlatforms(lock) {
-		if p == platform.Codex {
-			has = true
-		}
+func checkEntry(in Input, e lockfile.Entry, res *Result) bool {
+	label := entryLabel(e)
+	h := EntryHealth(e)
+
+	failed := h == HealthMissing || h == HealthBroken
+	if failed {
+		res.add(SeverityError, h, label, e.Path)
 	}
-	if !has {
+
+	switch e.Mode {
+	case lockfile.ModeLink:
+		if checkLinkSource(in, e, label, res) {
+			failed = true
+		}
+	case lockfile.ModeRender:
+		if checkRender(e, h, label, res) {
+			failed = true
+		}
+	case lockfile.ModeCopy:
+		if checkCopy(in, e, h, label, res) {
+			failed = true
+		}
+	case lockfile.ModeBlock:
+	}
+
+	return failed
+}
+
+func checkLinkSource(in Input, e lockfile.Entry, label string, res *Result) bool {
+	if !in.HarnessOK || fsys.PathExists(e.Source) {
 		return false
 	}
+
+	res.add(SeverityError, HealthSourceGone, label,
+		fmt.Sprintf("source %s no longer exists under harness root %s", e.Source, in.HarnessRoot))
+
+	return true
+}
+
+func checkRender(e lockfile.Entry, h, label string, res *Result) bool {
+	if h == HealthMissing {
+		return false
+	}
+
+	st := RenderState(e)
+	failed := false
+
+	if st.Stale {
+		res.add(SeverityError, HealthStale, label,
+			fmt.Sprintf("source %s changed since render; reinstall to refresh %s", e.Source, e.Path))
+
+		failed = true
+	}
+
+	if st.Drifted {
+		res.add(SeverityError, HealthDrifted, label,
+			e.Path+" was edited after render (generated file, not meant for hand edits)")
+
+		failed = true
+	}
+
+	return failed
+}
+
+func checkCopy(in Input, e lockfile.Entry, h, label string, res *Result) bool {
+	if h == HealthMissing || e.SHA256 == "" {
+		return false
+	}
+
+	match, merr := CopyMatchesIn(in.Lock, e)
+	if errors.Is(merr, ErrCannotVerify) {
+		res.add(SeverityWarning, CannotVerify, label,
+			"no recorded item list and the source checkout is gone; reinstall once with the current binary to fix")
+
+		return false
+	}
+
+	if merr != nil {
+		res.add(SeverityWarning, "", label, fmt.Sprintf("could not hash %s: %v", e.Path, merr))
+
+		return false
+	}
+
+	if match {
+		return false
+	}
+
+	res.add(SeverityError, HealthDrifted, label,
+		"recomputed hash differs from the recorded SHA256 "+
+			"(ambiguous: the target may have been hand-edited, or the source in domains/ "+
+			"may have moved on since install — not disambiguated)")
+
+	return true
+}
+
+func CodexHooksNeedTrust(projectRoot string, lock *lockfile.Lockfile) bool {
+	if !slices.Contains(LockPlatforms(lock), platform.Codex) {
+		return false
+	}
+
 	spec, _ := platform.Get(platform.Codex)
-	data, err := os.ReadFile(filepath.Join(projectRoot, spec.Hooks.ConfigFile))
+	data, err := os.ReadFile(filepath.Clean(filepath.Join(projectRoot, spec.Hooks.ConfigFile)))
+
 	return err == nil && strings.Contains(string(data), "./"+spec.Hooks.Dir+"/")
 }

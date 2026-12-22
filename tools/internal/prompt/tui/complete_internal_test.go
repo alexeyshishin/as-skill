@@ -11,39 +11,48 @@ import (
 func mkTree(t *testing.T) string {
 	t.Helper()
 	tmp := t.TempDir()
-	t.Setenv("HOME", tmp)
+
 	for _, d := range []string{"projects", "Pictures", "docs", ".hidden", ".dots"} {
 		if err := os.MkdirAll(filepath.Join(tmp, d), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
+
 	if err := os.WriteFile(filepath.Join(tmp, "pfile"), nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
+
 	if err := os.Symlink(filepath.Join(tmp, "docs"), filepath.Join(tmp, "plink")); err != nil {
 		t.Fatal(err)
 	}
+
 	if err := os.Symlink(filepath.Join(tmp, "pfile"), filepath.Join(tmp, "pfilelink")); err != nil {
 		t.Fatal(err)
 	}
+
 	if err := os.MkdirAll(filepath.Join(tmp, "projects", "alpha"), 0o755); err != nil {
 		t.Fatal(err)
 	}
+
 	return tmp
 }
 
 func mkDirs(t *testing.T, names ...string) string {
 	t.Helper()
+
 	tmp := t.TempDir()
 	for _, n := range names {
 		if err := os.MkdirAll(filepath.Join(tmp, n), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
+
 	return tmp
 }
 
 func TestDirMatches(t *testing.T) {
+	t.Parallel()
+
 	tmp := mkTree(t)
 	for _, tc := range []struct {
 		name, in string
@@ -65,13 +74,15 @@ func TestDirMatches(t *testing.T) {
 		{"nonexistent dir", tmp + "/nope/x", nil},
 		{"no match", "~/zzz", nil},
 	} {
-		if got := dirMatches(tc.in); !reflect.DeepEqual(got, tc.want) {
-			t.Errorf("%s: dirMatches(%q) = %v, want %v", tc.name, tc.in, got, tc.want)
+		if got := dirMatchesIn(tc.in, tmp); !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("%s: dirMatchesIn(%q) = %v, want %v", tc.name, tc.in, got, tc.want)
 		}
 	}
 }
 
 func TestDirMatchesSubstringAndOrder(t *testing.T) {
+	t.Parallel()
+
 	tmp := mkDirs(t, "github", "gitlab", "digit", "docs", ".github", "git", "legit")
 	for _, tc := range []struct {
 		name, in string
@@ -94,6 +105,7 @@ func TestDirMatchesSubstringAndOrder(t *testing.T) {
 func TestDirMatchesRelative(t *testing.T) {
 	tmp := mkTree(t)
 	t.Chdir(filepath.Join(tmp, "projects"))
+
 	for _, tc := range []struct {
 		in   string
 		want []string
@@ -112,22 +124,28 @@ func TestDirMatchesRelative(t *testing.T) {
 }
 
 func TestDirMatchesReturnsAllSorted(t *testing.T) {
+	t.Parallel()
+
 	tmp := t.TempDir()
-	for i := 0; i < 60; i++ {
+	for i := range 60 {
 		if err := os.Mkdir(filepath.Join(tmp, fmt.Sprintf("d%03d", i)), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
+
 	got := dirMatches(tmp + "/d")
 	if len(got) != 60 {
 		t.Fatalf("len %d want 60", len(got))
 	}
+
 	if got[0] != tmp+"/d000/" || got[59] != tmp+"/d059/" {
 		t.Fatalf("not sorted: first %q last %q", got[0], got[len(got)-1])
 	}
 }
 
 func TestSplitPath(t *testing.T) {
+	t.Parallel()
+
 	for _, tc := range []struct{ in, dir, base string }{
 		{"abc", "", "abc"},
 		{"/a/b", "/a/", "b"},
@@ -135,14 +153,16 @@ func TestSplitPath(t *testing.T) {
 		{"~/x", "~/", "x"},
 		{"", "", ""},
 	} {
-		dir, base := splitPath(tc.in)
-		if dir != tc.dir || base != tc.base {
-			t.Errorf("splitPath(%q) = %q,%q want %q,%q", tc.in, dir, base, tc.dir, tc.base)
+		parts := splitPath(tc.in)
+		if parts.dir != tc.dir || parts.base != tc.base {
+			t.Errorf("splitPath(%q) = %q,%q want %q,%q", tc.in, parts.dir, parts.base, tc.dir, tc.base)
 		}
 	}
 }
 
 func TestCommonPrefix(t *testing.T) {
+	t.Parallel()
+
 	for _, tc := range []struct {
 		name  string
 		items []string
@@ -161,6 +181,8 @@ func TestCommonPrefix(t *testing.T) {
 }
 
 func TestTabResult(t *testing.T) {
+	t.Parallel()
+
 	tmp := mkDirs(t, "alpha1", "alpha2", "beta", "github", "gitlab", "digit", "docs/one", "docs/two", "only/child", "проект1", "проект2")
 	for _, tc := range []struct {
 		name, in, want string
@@ -180,21 +202,25 @@ func TestTabResult(t *testing.T) {
 		{"dir slash two children", tmp + "/docs/", tmp + "/docs/", 2},
 		{"idempotent", tmp + "/alpha", tmp + "/alpha", 2},
 	} {
-		got, matches := tabResult(tc.in)
-		if got != tc.want || len(matches) != tc.matches {
-			t.Errorf("%s: tabResult(%q) = %q,%d want %q,%d", tc.name, tc.in, got, len(matches), tc.want, tc.matches)
+		got := tabResultIn(tc.in, tmp)
+		if got.result != tc.want || len(got.matches) != tc.matches {
+			t.Errorf("%s: tabResultIn(%q) = %q,%d want %q,%d", tc.name, tc.in, got.result, len(got.matches), tc.want, tc.matches)
 		}
 	}
+
 	home := mkTree(t)
-	if got, m := tabResult("~"); got != "~/" || len(m) != 1 {
-		t.Errorf("tilde: %q %v", got, m)
+	if got := tabResultIn("~", home); got.result != "~/" || len(got.matches) != 1 {
+		t.Errorf("tilde: %q %v", got.result, got.matches)
 	}
-	if got, _ := tabResult(home + "/doc"); got != home+"/docs/" {
-		t.Errorf("abs: %q", got)
+
+	if got := tabResultIn(home+"/doc", home); got.result != home+"/docs/" {
+		t.Errorf("abs: %q", got.result)
 	}
 }
 
 func TestWrapSel(t *testing.T) {
+	t.Parallel()
+
 	for _, tc := range []struct{ sel, delta, total, want int }{
 		{-1, 1, 3, 0},
 		{0, 1, 3, 1},
@@ -212,6 +238,8 @@ func TestWrapSel(t *testing.T) {
 }
 
 func TestScrollOff(t *testing.T) {
+	t.Parallel()
+
 	for _, tc := range []struct {
 		name                        string
 		off, sel, total, rows, want int

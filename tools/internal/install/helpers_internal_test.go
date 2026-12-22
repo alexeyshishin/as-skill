@@ -17,16 +17,20 @@ func (in *Installer) removeNamed(reg *harness.Registry, name string) error {
 	if err != nil {
 		return err
 	}
+
 	plan, err := in.RemovePlan(reg, targets)
 	if err != nil {
 		return err
 	}
+
 	if err := plan.Validate(); err != nil {
 		return err
 	}
+
 	if err := in.Apply(plan); err != nil {
 		return err
 	}
+
 	return plan.Problems()
 }
 

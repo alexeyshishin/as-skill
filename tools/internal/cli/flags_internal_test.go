@@ -13,26 +13,33 @@ func TestProjectFlagRules(t *testing.T) {
 	h := realHarness(t)
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+
 	proj := filepath.Join(home, "proj")
 	if err := os.Mkdir(proj, 0o755); err != nil {
 		t.Fatal(err)
 	}
+
 	file := filepath.Join(home, "f")
+
 	_ = os.WriteFile(file, nil, 0o644)
 	for name, p := range map[string]string{"missing": filepath.Join(home, "nope"), "file": file, "home": home, "tilde-home": "~"} {
-		if _, err := run(t, "add", "git", "-y", "-p", p, "--harness-root", h); err == nil {
+		if _, err := runArgs(t, "add", "git", "-y", "-p", p, "--harness-root", h); err == nil {
 			t.Errorf("%s: want error", name)
 		}
 	}
-	if _, err := run(t, "add", "git", "-y", "-p", "~/proj", "--harness-root", h); err != nil {
+
+	if _, err := runArgs(t, "add", "git", "-y", "-p", "~/proj", "--harness-root", h); err != nil {
 		t.Fatalf("~ expansion: %v", err)
 	}
+
 	if _, err := os.Lstat(filepath.Join(proj, ".claude", "skills", "git-conventional-commits")); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func TestParseAddArgsTable(t *testing.T) {
+	t.Parallel()
+
 	cases := []struct {
 		name    string
 		verb    string
@@ -65,16 +72,21 @@ func TestParseAddArgsTable(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+
 			got, err := parseAddArgs(c.verb, c.args)
 			if c.wantErr != "" {
 				if err == nil || err.Error() != c.wantErr {
 					t.Fatalf("err = %v, want %q", err, c.wantErr)
 				}
+
 				return
 			}
+
 			if err != nil {
 				t.Fatal(err)
 			}
+
 			if !reflect.DeepEqual(got, c.want) {
 				t.Fatalf("got %+v\nwant %+v", got, c.want)
 			}
@@ -83,6 +95,8 @@ func TestParseAddArgsTable(t *testing.T) {
 }
 
 func TestParseHooksArgsTable(t *testing.T) {
+	t.Parallel()
+
 	cases := []struct {
 		name    string
 		args    []string
@@ -109,16 +123,21 @@ func TestParseHooksArgsTable(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+
 			pos, got, err := parseHooksArgs(c.args)
 			if c.wantErr != "" {
 				if err == nil || err.Error() != c.wantErr {
 					t.Fatalf("err = %v, want %q", err, c.wantErr)
 				}
+
 				return
 			}
+
 			if err != nil {
 				t.Fatal(err)
 			}
+
 			if !reflect.DeepEqual(pos, c.wantPos) || !reflect.DeepEqual(got, c.want) {
 				t.Fatalf("got %v %+v\nwant %v %+v", pos, got, c.wantPos, c.want)
 			}
@@ -127,6 +146,8 @@ func TestParseHooksArgsTable(t *testing.T) {
 }
 
 func TestParseDoctorArgsTable(t *testing.T) {
+	t.Parallel()
+
 	cases := []struct {
 		name    string
 		args    []string
@@ -146,16 +167,21 @@ func TestParseDoctorArgsTable(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+
 			got, err := parseDoctorArgs(c.args)
 			if c.wantErr != "" {
 				if err == nil || err.Error() != c.wantErr {
 					t.Fatalf("err = %v, want %q", err, c.wantErr)
 				}
+
 				return
 			}
+
 			if err != nil {
 				t.Fatal(err)
 			}
+
 			if !reflect.DeepEqual(got, c.want) {
 				t.Fatalf("got %+v\nwant %+v", got, c.want)
 			}
@@ -164,6 +190,8 @@ func TestParseDoctorArgsTable(t *testing.T) {
 }
 
 func TestParseListArgsTable(t *testing.T) {
+	t.Parallel()
+
 	cases := []struct {
 		name        string
 		args        []string
@@ -183,18 +211,23 @@ func TestParseListArgsTable(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			p, h, pos, err := parseListArgs(c.args)
+			t.Parallel()
+
+			la, err := parseListArgs(c.args)
 			if c.wantErr != "" {
 				if err == nil || err.Error() != c.wantErr {
 					t.Fatalf("err = %v, want %q", err, c.wantErr)
 				}
+
 				return
 			}
+
 			if err != nil {
 				t.Fatal(err)
 			}
-			if p != c.wantProject || h != c.wantHarness || !reflect.DeepEqual(pos, c.wantPos) {
-				t.Fatalf("got %q %q %v", p, h, pos)
+
+			if la.project != c.wantProject || la.harnessRoot != c.wantHarness || !reflect.DeepEqual(la.pos, c.wantPos) {
+				t.Fatalf("got %q %q %v", la.project, la.harnessRoot, la.pos)
 			}
 		})
 	}
@@ -203,8 +236,10 @@ func TestParseListArgsTable(t *testing.T) {
 func TestGateMessages(t *testing.T) {
 	t.Setenv("AS_SKILL_GATE_X", "")
 	t.Setenv("PATH", t.TempDir())
+
 	env := &harness.Manifest{RequiresEnv: []string{"AS_SKILL_GATE_X"}}
 	bin := &harness.Manifest{RequiresBin: []string{"nope-bin"}}
+
 	ok := &harness.Manifest{}
 	for _, c := range []struct {
 		m             *harness.Manifest
@@ -217,6 +252,7 @@ func TestGateMessages(t *testing.T) {
 		if got := gatedReason(c.m); got != c.reason {
 			t.Errorf("gatedReason = %q, want %q", got, c.reason)
 		}
+
 		if got := gatedLabel(c.m); got != c.label {
 			t.Errorf("gatedLabel = %q, want %q", got, c.label)
 		}
@@ -224,6 +260,8 @@ func TestGateMessages(t *testing.T) {
 }
 
 func TestHooksParseDomainFlag(t *testing.T) {
+	t.Parallel()
+
 	pos, o, err := parseHooksArgs([]string{"code", "--project", "x", "-a", "claude", "-d", "a,b"})
 	if err != nil || len(pos) != 1 || o.project != "x" || len(o.domains) != 2 || o.harnessSet {
 		t.Errorf("%v %v %+v", pos, err, o)
@@ -231,16 +269,21 @@ func TestHooksParseDomainFlag(t *testing.T) {
 }
 
 func TestParseAddArgs(t *testing.T) {
+	t.Parallel()
+
 	o, err := parseAddArgs("add", []string{"git", "-a", "claude,codex", "--agent=cursor", "-a", "opencode", "-p", "x", "--copy", "-y", "--dry-run", "--harness-root", "h", "core"})
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if !reflect.DeepEqual(o.names, []string{"git", "core"}) || len(o.agents) != 3 || !o.projectSet || !o.copy || !o.yes || !o.dryRun || o.harnessRoot != "h" {
 		t.Fatalf("%+v", o)
 	}
+
 	if _, err := parseAddArgs("add", []string{"--bogus"}); err == nil {
 		t.Fatal("unknown flag accepted")
 	}
+
 	if _, err := parseAddArgs("add", []string{"-p"}); err == nil {
 		t.Fatal("missing value accepted")
 	}

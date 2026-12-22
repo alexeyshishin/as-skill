@@ -2,6 +2,7 @@ package install
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -19,12 +20,19 @@ import (
 	"github.com/alexeyshishin/as-skill/tools/internal/render"
 )
 
-const agentsMD = "AGENTS.md"
+const (
+	agentsMD           = "AGENTS.md"
+	harnessDomain      = "as-skill"
+	agentsMDCreated    = "created"
+	minSharedSkillDirs = 2
+	managedFilePerm    = os.FileMode(0o644)
+)
 
 func (in *Installer) plats() []platform.ID {
 	if len(in.Platforms) == 0 {
 		return []platform.ID{platform.Claude}
 	}
+
 	return in.Platforms
 }
 
@@ -34,6 +42,7 @@ func (in *Installer) hasClaude() bool {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -42,6 +51,7 @@ func strs(ids []platform.ID) []string {
 	for i, id := range ids {
 		out[i] = string(id)
 	}
+
 	return out
 }
 
@@ -50,18 +60,23 @@ func orderPlats(vals []string) []string {
 	for _, v := range vals {
 		seen[v] = true
 	}
+
 	var out []string
+
 	for _, id := range platform.IDs() {
 		if seen[string(id)] {
 			out = append(out, string(id))
 			delete(seen, string(id))
 		}
 	}
+
 	var rest []string
 	for v := range seen {
 		rest = append(rest, v)
 	}
+
 	sort.Strings(rest)
+
 	return append(out, rest...)
 }
 
@@ -74,88 +89,125 @@ func minusPlats(a []string, ids []platform.ID) []string {
 	for _, id := range ids {
 		drop[string(id)] = true
 	}
+
 	var out []string
+
 	for _, v := range a {
 		if !drop[v] {
 			out = append(out, v)
 		}
 	}
+
 	return out
 }
 
 func (in *Installer) dupPlatforms(locs map[string][]platform.ID) []platform.ID {
+	occupied := in.occupiedSkillDirs(locs)
+	known := in.knownPlatforms()
+
+	var dup []platform.ID
+
+	for _, id := range []platform.ID{platform.Cursor, platform.OpenCode} {
+		if known[string(id)] && readsOccupied(id, occupied) >= minSharedSkillDirs {
+			dup = append(dup, id)
+		}
+	}
+
+	return dup
+}
+
+func readsOccupied(id platform.ID, occupied map[string]bool) int {
+	p, _ := platform.Get(id)
+	n := 0
+
+	for _, d := range p.SkillDirsRead {
+		if occupied[d] {
+			n++
+		}
+	}
+
+	return n
+}
+
+func (in *Installer) knownPlatforms() map[string]bool {
+	known := map[string]bool{}
+
+	for i := range in.Lock.Entries {
+		for _, pl := range in.Lock.Entries[i].Platforms {
+			known[pl] = true
+		}
+	}
+
+	for _, id := range in.plats() {
+		known[string(id)] = true
+	}
+
+	return known
+}
+
+func (in *Installer) occupiedSkillDirs(locs map[string][]platform.ID) map[string]bool {
 	occupied := map[string]bool{}
 	for loc := range locs {
 		occupied[loc] = true
 	}
-	known := map[string]bool{}
-	for _, e := range in.Lock.Entries {
-		for _, pl := range e.Platforms {
-			known[pl] = true
-		}
-		if e.Kind != lockfile.KindSkills && e.Kind != lockfile.KindSkill {
+
+	for i := range in.Lock.Entries {
+		e := &in.Lock.Entries[i]
+		if !isSkillKind(e.Kind) {
 			continue
 		}
+
 		for _, loc := range platform.AllSkillDirs() {
 			if fsys.Within(filepath.Join(in.ProjectRoot, loc), e.Path) {
 				occupied[loc] = true
 			}
 		}
 	}
-	for _, id := range in.plats() {
-		known[string(id)] = true
-	}
-	var dup []platform.ID
-	for _, id := range []platform.ID{platform.Cursor, platform.OpenCode} {
-		if !known[string(id)] {
-			continue
-		}
-		p, _ := platform.Get(id)
-		n := 0
-		for _, d := range p.SkillDirsRead {
-			if occupied[d] {
-				n++
-			}
-		}
-		if n >= 2 {
-			dup = append(dup, id)
-		}
-	}
-	return dup
+
+	return occupied
 }
 
 func (in *Installer) snapshotPlatforms(domain string, kind lockfile.Kind, dest string) map[string][]string {
 	out := map[string][]string{}
+
 	var all []string
-	for _, e := range in.Lock.Entries {
-		if e.Domain == domain && e.Kind == kind && fsys.Within(dest, e.Path) {
+
+	for i := range in.Lock.Entries {
+		if e := &in.Lock.Entries[i]; e.Domain == domain && e.Kind == kind && fsys.Within(dest, e.Path) {
 			out[filepath.Clean(e.Path)] = e.Platforms
 			all = unionPlats(all, e.Platforms)
 		}
 	}
+
 	out[filepath.Clean(dest)] = all
+
 	return out
 }
 
-func (in *Installer) applyPlatforms(domain string, kind lockfile.Kind, dest string, plats []platform.ID, prior map[string][]string) {
+func (in *Installer) applyPlatforms(
+	domain string, kind lockfile.Kind, dest string, plats []platform.ID, prior map[string][]string,
+) {
 	if in.DryRun {
 		return
 	}
-	for i, e := range in.Lock.Entries {
-		if e.Domain == domain && e.Kind == kind && fsys.Within(dest, e.Path) {
+
+	for i := range in.Lock.Entries {
+		if e := &in.Lock.Entries[i]; e.Domain == domain && e.Kind == kind && fsys.Within(dest, e.Path) {
 			p, ok := prior[filepath.Clean(e.Path)]
 			if !ok {
 				p = prior[filepath.Clean(dest)]
 			}
+
 			in.Lock.Entries[i].Platforms = unionPlats(p, strs(plats))
 		}
 	}
 }
 
-func (in *Installer) setEntryPlatforms(e lockfile.Entry, plats []string) {
-	for i, x := range in.Lock.Entries {
+func (in *Installer) setEntryPlatforms(e *lockfile.Entry, plats []string) {
+	for i := range in.Lock.Entries {
+		x := &in.Lock.Entries[i]
 		if x.Domain == e.Domain && x.Kind == e.Kind && x.Name == e.Name && filepath.Clean(x.Path) == filepath.Clean(e.Path) {
-			in.Lock.Entries[i].Platforms = plats
+			x.Platforms = plats
 		}
 	}
 }
@@ -166,11 +218,13 @@ func (in *Installer) unignored(c gitCache, root string) bool {
 	if in.Mode != lockfile.ModeLink || !platform.IsLinkRoot(root) {
 		return false
 	}
+
 	ok, done := c[root]
 	if !done {
 		ok = GitIgnored(in.ProjectRoot, root)
 		c[root] = ok
 	}
+
 	return !ok
 }
 
@@ -179,6 +233,7 @@ func (in *Installer) dstRoot(dst string) (string, bool) {
 	if err != nil {
 		return "", false
 	}
+
 	return strings.Split(filepath.ToSlash(rel), "/")[0], true
 }
 
@@ -186,6 +241,7 @@ func (in *Installer) guard(c gitCache, dst string) error {
 	if cf := in.guardConflict(c, dst); cf != nil {
 		return cf
 	}
+
 	return nil
 }
 
@@ -193,85 +249,111 @@ func GitIgnored(project, root string) bool {
 	if _, err := exec.LookPath("git"); err != nil {
 		return true
 	}
-	if err := exec.Command("git", "-C", project, "rev-parse", "--is-inside-work-tree").Run(); err != nil {
+
+	probe := exec.CommandContext(context.Background(), "git", "rev-parse", "--is-inside-work-tree")
+
+	probe.Dir = project
+	if err := probe.Run(); err != nil {
 		return true
 	}
-	err := exec.Command("git", "-C", project, "check-ignore", "-q", root+"/x").Run()
+
+	check := exec.CommandContext(context.Background(), "git", "check-ignore", "--stdin")
+	check.Dir = project
+	check.Stdin = strings.NewReader(root + "/x\n")
+
+	err := check.Run()
 	if err == nil {
 		return true
 	}
-	if ee, ok := err.(*exec.ExitError); ok && ee.ExitCode() == 1 {
-		return false
-	}
-	return true
+
+	var ee *exec.ExitError
+
+	return !errors.As(err, &ee) || ee.ExitCode() != 1
 }
 
 func (in *Installer) touchedRoots(kinds map[lockfile.Kind]bool) []string {
 	roots := map[string]bool{}
+
 	if kinds[lockfile.KindSkills] {
 		locs, _ := platform.SkillLocations(in.plats())
 		for loc := range locs {
 			roots[platform.RootOf(loc)] = true
 		}
 	}
+
 	for _, id := range in.plats() {
-		if id == platform.Claude {
-			continue
-		}
-		p, _ := platform.Get(id)
-		if kinds[lockfile.KindAgents] {
-			roots[platform.RootOf(p.Agents.Dir)] = true
-			if in.Mode == lockfile.ModeLink {
-				roots[platform.RootOf(platform.PromptsDir)] = true
-			}
-		}
-		if kinds[lockfile.KindRules] {
-			roots[platform.RootOf(p.Rules.Dir)] = true
-		}
-		if kinds[lockfile.KindHooks] && p.Hooks.Schema != platform.HooksNone {
-			roots[platform.RootOf(p.Hooks.Dir)] = true
+		if id != platform.Claude {
+			in.addPlatformRoots(roots, id, kinds)
 		}
 	}
+
 	var out []string
 	for r := range roots {
 		out = append(out, r)
 	}
+
 	sort.Strings(out)
+
 	return out
+}
+
+func (in *Installer) addPlatformRoots(roots map[string]bool, id platform.ID, kinds map[lockfile.Kind]bool) {
+	p, _ := platform.Get(id)
+
+	if kinds[lockfile.KindAgents] {
+		roots[platform.RootOf(p.Agents.Dir)] = true
+		if in.Mode == lockfile.ModeLink {
+			roots[platform.RootOf(platform.PromptsDir)] = true
+		}
+	}
+
+	if kinds[lockfile.KindRules] {
+		roots[platform.RootOf(p.Rules.Dir)] = true
+	}
+
+	if kinds[lockfile.KindHooks] && p.Hooks.Schema != platform.HooksNone {
+		roots[platform.RootOf(p.Hooks.Dir)] = true
+	}
 }
 
 func hookWanted(kind lockfile.Kind, path string, plats []platform.ID) bool {
 	if kind != lockfile.KindHooks {
 		return true
 	}
+
 	for _, id := range plats {
 		if hookcfg.HookTargets(path, id) {
 			return true
 		}
 	}
+
 	return false
 }
 
 func (in *Installer) checkReserved(srcDir string) error {
-	entries, err := in.mdItems(srcDir)
+	entries, err := mdItems(srcDir)
 	if err != nil {
 		return err
 	}
+
 	for _, id := range in.plats() {
 		p, _ := platform.Get(id)
 		if id == platform.Claude || len(p.ReservedAgentNames) == 0 {
 			continue
 		}
+
 		for _, e := range entries {
-			data, err := os.ReadFile(filepath.Join(srcDir, e.Name()))
+			data, err := os.ReadFile(filepath.Clean(filepath.Join(srcDir, e.Name())))
 			if err != nil {
 				return err
 			}
+
 			if err := reservedErr(p, agentNameOf(data, strings.TrimSuffix(e.Name(), ".md")), e.Name()); err != nil {
 				return err
 			}
 		}
 	}
+
 	return nil
 }
 
@@ -280,7 +362,9 @@ func kindApplyErr(name string, kind lockfile.Kind, err error) error {
 	if !errors.As(err, &oe) {
 		return err
 	}
+
 	op := oe.Op
+
 	claude := !op.Item && (op.Type == OpLink || op.Type == OpCopy)
 	switch {
 	case claude && oe.Stage == stageChmod:
@@ -290,85 +374,123 @@ func kindApplyErr(name string, kind lockfile.Kind, err error) error {
 	case kind == lockfile.KindSkills:
 		return fmt.Errorf("domain %q: %s: %w", name, kind, oe.Err)
 	}
+
 	return fmt.Errorf("domain %q: %s on %s: %w", name, kind, op.Platforms[0], oe.Err)
 }
 
 func skipItem(in *Installer, domain string, kind lockfile.Kind, srcDir, name string, plats []platform.ID) bool {
-	return fsys.SkipTop(kind.SkipsReadme(), name) || in.excluded(domain, kind, name) || !hookWanted(kind, filepath.Join(srcDir, name), plats)
+	if fsys.SkipTop(kind.SkipsReadme(), name) || in.excluded(domain, kind, name) {
+		return true
+	}
+
+	return !hookWanted(kind, filepath.Join(srcDir, name), plats)
 }
 
-func (in *Installer) placeItems(c gitCache, domain string, kind lockfile.Kind, srcDir, dstDir string, plats []platform.ID) error {
+func (in *Installer) placeItems(
+	c gitCache, domain string, kind lockfile.Kind, srcDir, dstDir string, plats []platform.ID,
+) error {
 	plan, err := in.planItems(domain, kind, srcDir, dstDir, plats)
 	if err != nil {
 		return err
 	}
+
 	plan.git = c
 	if err := in.Apply(plan); err != nil {
 		var oe *OpError
 		if errors.As(err, &oe) {
 			return oe.Err
 		}
+
 		return err
 	}
+
 	return nil
 }
 
-func (in *Installer) placeOne(c gitCache, domain string, kind lockfile.Kind, name, src, dst string, plats []platform.ID) error {
+func (in *Installer) placeOne(
+	c gitCache, domain string, kind lockfile.Kind, name, src, dst string, plats []platform.ID,
+) error {
 	if err := in.guard(c, dst); err != nil {
 		return err
 	}
+
 	pl := strs(plats)
 	if prior, ok := in.Lock.FindAt(domain, kind, name, dst); ok {
 		pl = unionPlats(prior.Platforms, pl)
 	}
+
 	if err := in.mkdirParent(dst); err != nil {
 		return err
 	}
+
+	entry := lockfile.Entry{Domain: domain, Kind: kind, Name: name, Path: dst, Source: src, Platforms: pl}
 	if in.Mode == lockfile.ModeLink {
-		if err := in.linkOne(src, dst); err != nil {
-			return err
-		}
-		in.record(lockfile.Entry{
-			Domain: domain, Kind: kind, Name: name, Mode: lockfile.ModeLink,
-			Path: dst, Source: src, Platforms: pl, InstalledAt: time.Now(),
-		})
-		return nil
+		return in.placeLink(&entry)
 	}
+
+	return in.placeCopy(&entry)
+}
+
+func (in *Installer) placeLink(entry *lockfile.Entry) error {
+	if err := in.linkOne(entry.Source, entry.Path); err != nil {
+		return err
+	}
+
+	entry.Mode, entry.InstalledAt = lockfile.ModeLink, time.Now()
+	in.record(*entry)
+
+	return nil
+}
+
+func (in *Installer) placeCopy(entry *lockfile.Entry) error {
+	src, dst := entry.Source, entry.Path
 	if err := in.refuseForeign(dst); err != nil {
 		return err
 	}
+
 	if err := in.removeDst(dst); err != nil {
 		return err
 	}
-	fi, err := os.Stat(src)
-	if err != nil {
+
+	if err := in.copyAny(entry.Kind, src, dst); err != nil {
 		return err
 	}
-	if fi.IsDir() {
-		if _, err := fsys.CopyTreeRoot(kind.SkipsReadme(), src, dst, in.HarnessRoot, in.DryRun); err != nil {
-			return err
-		}
-	} else if err := in.copyFile(src, dst, fi.Mode().Perm()); err != nil {
-		return err
-	}
+
 	if in.DryRun {
 		return nil
 	}
+
 	hash, err := fsys.HashPath(dst)
 	if err != nil {
 		return fmt.Errorf("hashing %s: %w", dst, err)
 	}
-	in.Lock.Record(lockfile.Entry{
-		Domain: domain, Kind: kind, Name: name, Mode: lockfile.ModeCopy,
-		Path: dst, Source: src, SHA256: hash, Platforms: pl, InstalledAt: time.Now(),
-	})
+
+	entry.Mode, entry.SHA256, entry.InstalledAt = lockfile.ModeCopy, hash, time.Now()
+	in.Lock.Record(*entry)
+
 	return nil
+}
+
+func (in *Installer) copyAny(kind lockfile.Kind, src, dst string) error {
+	fi, err := os.Stat(src)
+	if err != nil {
+		return err
+	}
+
+	if !fi.IsDir() {
+		return in.copyFile(src, dst, fi.Mode().Perm())
+	}
+
+	_, err = fsys.CopyTreeRoot(kind.SkipsReadme(), src, dst, in.HarnessRoot, in.DryRun)
+
+	return err
 }
 
 func (in *Installer) removeDst(dst string) error {
 	if in.DryRun {
 		return nil
 	}
+
 	return os.RemoveAll(dst)
 }
 
@@ -376,10 +498,12 @@ func (in *Installer) copyFile(src, dst string, perm os.FileMode) error {
 	if in.DryRun {
 		return nil
 	}
-	data, err := os.ReadFile(src)
+
+	data, err := os.ReadFile(filepath.Clean(src))
 	if err != nil {
 		return err
 	}
+
 	return os.WriteFile(dst, data, perm)
 }
 
@@ -387,9 +511,11 @@ func (in *Installer) isForeign(dst string) bool {
 	if _, err := os.Lstat(dst); err != nil {
 		return false
 	}
+
 	if _, ok := in.Lock.Covering(dst); ok || in.overwrites(dst) {
 		return false
 	}
+
 	return true
 }
 
@@ -397,53 +523,67 @@ func (in *Installer) refuseForeign(dst string) error {
 	if cf := in.foreignConflict(dst); cf != nil {
 		return cf
 	}
+
 	return nil
 }
 
-func (in *Installer) writeRendered(c gitCache, domain string, kind lockfile.Kind, name, src, dst string, srcData, out []byte, p platform.ID) error {
+func (in *Installer) writeRendered(
+	c gitCache, domain string, kind lockfile.Kind, name, src, dst string, srcData, out []byte, p platform.ID,
+) error {
 	if err := in.guard(c, dst); err != nil {
 		return err
 	}
+
 	if err := in.refuseForeign(dst); err != nil {
 		return err
 	}
+
 	pl := []string{string(p)}
 	if prior, ok := in.Lock.FindAt(domain, kind, name, dst); ok {
 		pl = unionPlats(prior.Platforms, pl)
 	}
+
 	if in.DryRun {
 		return nil
 	}
-	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+
+	if err := os.MkdirAll(filepath.Dir(dst), dirPerm); err != nil {
 		return err
 	}
+
 	if fi, err := os.Lstat(dst); err == nil && fi.Mode()&os.ModeSymlink != 0 {
 		if err := os.Remove(dst); err != nil {
 			return err
 		}
 	}
-	if err := os.WriteFile(dst, out, 0o644); err != nil {
+
+	if err := os.WriteFile(dst, out, managedFilePerm); err != nil {
 		return err
 	}
+
 	in.Lock.Record(lockfile.Entry{
 		Domain: domain, Kind: kind, Name: name, Mode: lockfile.ModeRender,
 		Path: dst, Source: src, SHA256: fsys.HashBytes(out), SrcSHA256: fsys.HashBytes(srcData),
 		Platforms: pl, InstalledAt: time.Now(),
 	})
+
 	return nil
 }
 
-func (in *Installer) mdItems(srcDir string) ([]os.DirEntry, error) {
+func mdItems(srcDir string) ([]os.DirEntry, error) {
 	entries, err := os.ReadDir(srcDir)
 	if err != nil {
 		return nil, err
 	}
+
 	var out []os.DirEntry
+
 	for _, e := range entries {
 		if !e.IsDir() && strings.HasSuffix(e.Name(), ".md") {
 			out = append(out, e)
 		}
 	}
+
 	return out, nil
 }
 
@@ -453,6 +593,7 @@ func agentNameOf(data []byte, stem string) string {
 			return v
 		}
 	}
+
 	return stem
 }
 
@@ -462,6 +603,7 @@ func reservedErr(p platform.Platform, agentName, file string) error {
 			return fmt.Errorf("agent name %q (%s) is reserved on %s", agentName, file, p.ID)
 		}
 	}
+
 	return nil
 }
 
@@ -470,76 +612,136 @@ func relToHarness(root, p string) string {
 	if err != nil || strings.HasPrefix(r, "..") {
 		return p
 	}
+
 	return r
 }
 
+type agentsRules struct {
+	files []string
+	plats []string
+}
+
+type agentsDoc struct {
+	path     string
+	existing []byte
+	exists   bool
+	prior    lockfile.Entry
+	tracked  bool
+}
+
 func (in *Installer) syncAgentsMD() error {
-	path := filepath.Join(in.ProjectRoot, agentsMD)
+	rules := in.agentsRuleRows()
+	doc := in.readAgentsDoc()
+
+	if len(rules.files) == 0 && !doc.tracked {
+		return nil
+	}
+
+	if in.DryRun {
+		in.sayf("would update   %s", doc.path)
+
+		return nil
+	}
+
+	if len(rules.files) == 0 {
+		return in.dropAgentsBlock(&doc)
+	}
+
+	return in.writeAgentsBlock(&doc, rules)
+}
+
+func (in *Installer) agentsRuleRows() agentsRules {
 	rulesRoot := filepath.Join(in.ProjectRoot, platform.AgentsRulesDir)
-	var files []string
-	var plats []string
-	for _, e := range in.Lock.Entries {
-		if e.Kind != lockfile.KindRules || (e.Mode != lockfile.ModeLink && e.Mode != lockfile.ModeCopy) || !fsys.Within(rulesRoot, e.Path) {
+
+	var out agentsRules
+
+	for i := range in.Lock.Entries {
+		e := &in.Lock.Entries[i]
+		if e.Kind != lockfile.KindRules || (e.Mode != lockfile.ModeLink && e.Mode != lockfile.ModeCopy) ||
+			!fsys.Within(rulesRoot, e.Path) {
 			continue
 		}
-		var hit []string
-		for _, pl := range e.Platforms {
-			if pl == string(platform.Codex) || pl == string(platform.OpenCode) {
-				hit = append(hit, pl)
-			}
-		}
+
+		hit := blockPlatforms(e.Platforms)
 		if len(hit) == 0 {
 			continue
 		}
-		files = append(files, platform.AgentsRulesDir+"/"+filepath.Base(e.Path))
-		plats = unionPlats(plats, hit)
+
+		out.files = append(out.files, platform.AgentsRulesDir+"/"+filepath.Base(e.Path))
+		out.plats = unionPlats(out.plats, hit)
 	}
-	sort.Strings(files)
-	existing, rerr := os.ReadFile(path)
-	exists := rerr == nil
-	prior, tracked := in.Lock.FindAt("as-skill", lockfile.KindInstructions, agentsMD, path)
-	if len(files) == 0 {
-		if !tracked {
-			return nil
+
+	sort.Strings(out.files)
+
+	return out
+}
+
+func blockPlatforms(recorded []string) []string {
+	var hit []string
+
+	for _, pl := range recorded {
+		if pl == string(platform.Codex) || pl == string(platform.OpenCode) {
+			hit = append(hit, pl)
 		}
-		if in.DryRun {
-			fmt.Fprintf(in.Stdout(), "would update   %s\n", path)
-			return nil
-		}
-		if exists {
-			stripped, _ := render.RemoveBlock(existing)
-			if prior.Source == "created" && len(bytes.TrimSpace(stripped)) == 0 {
-				if err := os.Remove(path); err != nil {
-					return err
-				}
-			} else if !bytes.Equal(stripped, existing) {
-				if err := os.WriteFile(path, stripped, 0o644); err != nil {
-					return err
-				}
-			}
-		}
-		in.Lock.RemoveAt("as-skill", lockfile.KindInstructions, agentsMD, path)
-		return nil
 	}
-	if in.DryRun {
-		fmt.Fprintf(in.Stdout(), "would update   %s\n", path)
-		return nil
-	}
-	out := render.UpsertBlock(existing, render.AgentsBlockBody(files))
-	if !exists || !bytes.Equal(out, existing) {
-		if err := os.WriteFile(path, out, 0o644); err != nil {
+
+	return hit
+}
+
+func (in *Installer) readAgentsDoc() agentsDoc {
+	doc := agentsDoc{path: filepath.Join(in.ProjectRoot, agentsMD)}
+
+	existing, err := os.ReadFile(filepath.Clean(doc.path))
+	doc.existing, doc.exists = existing, err == nil
+	doc.prior, doc.tracked = in.Lock.FindAt(harnessDomain, lockfile.KindInstructions, agentsMD, doc.path)
+
+	return doc
+}
+
+func (in *Installer) dropAgentsBlock(doc *agentsDoc) error {
+	if doc.exists {
+		if err := stripAgentsBlock(doc); err != nil {
 			return err
 		}
 	}
-	src := "created"
-	if tracked {
-		src = prior.Source
-	} else if exists {
+
+	in.Lock.RemoveAt(harnessDomain, lockfile.KindInstructions, agentsMD, doc.path)
+
+	return nil
+}
+
+func stripAgentsBlock(doc *agentsDoc) error {
+	stripped, _ := render.RemoveBlock(doc.existing)
+	if doc.prior.Source == agentsMDCreated && len(bytes.TrimSpace(stripped)) == 0 {
+		return os.Remove(doc.path)
+	}
+
+	if bytes.Equal(stripped, doc.existing) {
+		return nil
+	}
+
+	return os.WriteFile(doc.path, stripped, managedFilePerm)
+}
+
+func (in *Installer) writeAgentsBlock(doc *agentsDoc, rules agentsRules) error {
+	out := render.UpsertBlock(doc.existing, render.AgentsBlockBody(rules.files))
+	if !doc.exists || !bytes.Equal(out, doc.existing) {
+		if err := os.WriteFile(doc.path, out, managedFilePerm); err != nil {
+			return err
+		}
+	}
+
+	src := agentsMDCreated
+	if doc.tracked {
+		src = doc.prior.Source
+	} else if doc.exists {
 		src = "existing"
 	}
+
 	in.Lock.Record(lockfile.Entry{
-		Domain: "as-skill", Kind: lockfile.KindInstructions, Name: agentsMD, Mode: lockfile.ModeBlock,
-		Path: path, Source: src, Platforms: plats, InstalledAt: time.Now(),
+		Domain: harnessDomain, Kind: lockfile.KindInstructions, Name: agentsMD, Mode: lockfile.ModeBlock,
+		Path: doc.path, Source: src, Platforms: rules.plats, InstalledAt: time.Now(),
 	})
+
 	return nil
 }
