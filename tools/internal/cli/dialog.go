@@ -10,6 +10,7 @@ import (
 
 	"github.com/alexeyshishin/as-skill/tools/internal/doctor"
 	"github.com/alexeyshishin/as-skill/tools/internal/harness"
+	"github.com/alexeyshishin/as-skill/tools/internal/inspect"
 	"github.com/alexeyshishin/as-skill/tools/internal/install"
 	"github.com/alexeyshishin/as-skill/tools/internal/lockfile"
 	"github.com/alexeyshishin/as-skill/tools/internal/platform"
@@ -107,11 +108,13 @@ func gatedLabel(m *harness.Manifest) string {
 }
 
 func askDomains(p prompt.Prompter, harnessRoot string, reg *harness.Registry, lock *lockfile.Lockfile,
-	prev []string,
+	prev []string, insp *inspector,
 ) ([]string, error) {
 	validate := domainValidator(reg)
+	opts := domainOptions(harnessRoot, reg, lock, prev)
+	insp.decorateDomains(p, opts)
 
-	got, err := p.MultiSelect("domains", "Domains to add", domainOptions(harnessRoot, reg, lock, prev), validate)
+	got, err := p.MultiSelect("domains", "Domains to add", opts, validate)
 	if err != nil {
 		return nil, abortErr(err)
 	}
@@ -318,6 +321,7 @@ type addDialogRun struct {
 	custom    customizeState
 	prevRes   map[string]string
 	prevHooks []string
+	insp      *inspector
 
 	ignoreChoice map[lockfile.Mode]bool
 }
@@ -364,6 +368,7 @@ func (r *addDialogRun) stepLoad() (bool, error) {
 	}
 
 	r.pl.lock, err = lockfile.Load(r.pl.project)
+	r.insp = newInspector(inspect.Source{Harness: r.pl.harness, Registry: r.pl.reg})
 
 	return false, err
 }
@@ -374,7 +379,7 @@ func (r *addDialogRun) stepDomains() (bool, error) {
 	}
 
 	var err error
-	if r.names, err = askDomains(r.p, r.pl.harness, r.pl.reg, r.pl.lock, r.prevDoms); err != nil {
+	if r.names, err = askDomains(r.p, r.pl.harness, r.pl.reg, r.pl.lock, r.prevDoms, r.insp); err != nil {
 		return true, err
 	}
 
@@ -404,7 +409,9 @@ func (r *addDialogRun) stepCustomize() (bool, error) {
 		return false, nil
 	}
 
-	excl, err := askCustomize(r.p, doms, &r.custom)
+	excl, err := askCustomize(r.p, doms, &r.custom, func(d string, cur map[string]bool, opts []prompt.Option) {
+		r.insp.decorateSkills(r.p, r.pl.sel, d, cur, opts)
+	})
 	if len(excl) > 0 {
 		r.pl.exclude = excl
 	}

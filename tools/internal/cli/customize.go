@@ -44,14 +44,21 @@ func requireSkill(s []string) error {
 
 var errSkillsBack = errors.New("back to domains")
 
-func askSkillSelection(p prompt.Prompter, doms []skillDomain, prev map[string]bool) (map[string]bool, error) {
+type skillDecorator func(domain string, cur map[string]bool, opts []prompt.Option)
+
+func askSkillSelection(
+	p prompt.Prompter, doms []skillDomain, prev map[string]bool, decorate skillDecorator,
+) (map[string]bool, error) {
 	cur := map[string]bool{}
 	maps.Copy(cur, prev)
 
 	for i := 0; i < len(doms); {
 		d := doms[i]
 
-		got, err := p.MultiSelect("skills:"+d.name, "Skills to install from "+d.name, skillOptions(d, cur), requireSkill)
+		opts := skillOptions(d, cur)
+		decorate(d.name, cur, opts)
+
+		got, err := p.MultiSelect("skills:"+d.name, "Skills to install from "+d.name, opts, requireSkill)
 		if errors.Is(err, prompt.ErrBack) {
 			if i == 0 {
 				return nil, errSkillsBack
@@ -122,7 +129,9 @@ type customizeState struct {
 	excl map[string]bool
 }
 
-func askCustomize(p prompt.Prompter, doms []skillDomain, st *customizeState) (map[string]bool, error) {
+func askCustomize(
+	p prompt.Prompter, doms []skillDomain, st *customizeState, decorate skillDecorator,
+) (map[string]bool, error) {
 	for {
 		on, err := p.Confirm("customize", "Customize skills?",
 			"Deselect individual skills inside the chosen domains; their rules, agents and hooks are still installed.", st.on)
@@ -135,7 +144,7 @@ func askCustomize(p prompt.Prompter, doms []skillDomain, st *customizeState) (ma
 			return map[string]bool{}, nil
 		}
 
-		excl, err := askSkillSelection(p, doms, st.excl)
+		excl, err := askSkillSelection(p, doms, st.excl, decorate)
 		if errors.Is(err, errSkillsBack) {
 			continue
 		}
