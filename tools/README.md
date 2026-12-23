@@ -144,6 +144,13 @@ To add your own preset, create the directory and its `manifest.yaml` by hand. `a
 
 Hidden from help: `--harness-root`. `hooks enable|disable` reject `-p` equal to `$HOME`, like `add`/`remove`.
 
+## Platform notes
+
+- **link vs render.** Skills and rules for claude are symlinks (or copies with `--copy`). Agents on non-claude platforms are generated in the native format. In a link install the generated file points at the source prompt, so body edits are picked up immediately and frontmatter edits are not; with `--copy` no edit is. `as-skill doctor` shows STALE after any change to the source file; re-render with `r` in `as-skill doctor --tui`, or reinstall.
+- **Duplicate skills.** claude+codex together: skills are visible from two directories. Cursor and opencode read both `.claude/skills` and `.agents/skills`, so they see skills twice; `doctor` warns with DUPLICATE-SKILL. In `doctor --tui`, `f` removes a copy only from a directory that no installed platform needs; when every directory is needed (claude+codex+cursor), nothing is removed and it names the platforms that need each one.
+- **Invocation:** `/code-plan` — Claude and Cursor, `$code-plan` — Codex. In OpenCode the agent picks up a skill by its description; `/` invocation is not described in its documentation.
+- **Guard for link installs.** Symlink entries point to this copy of the repository: add `/.agents /.codex /.cursor /.opencode` (one per line) to the target project's `.gitignore`, or install with `--copy`.
+
 ## Packages
 
 `internal/`: `cli` (dispatcher, flag parsing on `spf13/pflag`; imports `doctor`, `harness`, `install`, `lint`, `fsys`, `iostreams`, `lockfile`, `platform`, `prompt`, `prompt/tui` directly); `doctor`, `lint`, `install` build on `harness`; `install` also on `render` and `hookcfg`; `render` imports `lockfile` and `platform`, `hookcfg` — only `platform`; `harness` — `frontmatter`, `fsys`, `lockfile`; the leaves are `platform`, `lockfile`, `fsys`, `frontmatter`, `iostreams`; plus `hooktest` (hook tests). `cli` renders `doctor --tui` diffs with the external `go-udiff`.

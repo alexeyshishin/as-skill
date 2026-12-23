@@ -145,6 +145,13 @@ hooks:                        # `[]` — не регистрировать ни�
 
 Скрыт из help: `--harness-root`. `hooks enable|disable` отклоняют `-p`, равный `$HOME`, как `add`/`remove`.
 
+## Особенности платформ
+
+- **link vs render.** Скиллы и правила claude — symlink (или копия при `--copy`). Агенты на не-claude платформах генерируются в нативном формате. При link-установке сгенерированный файл ссылается на исходный prompt, поэтому правки тела подхватываются сразу, а правки frontmatter — нет; при `--copy` не подхватываются никакие. `as-skill doctor` показывает STALE после любого изменения файла-источника; перерендерите клавишей `r` в `as-skill doctor --tui` или переустановите.
+- **Дубли скиллов.** claude+codex вместе: скиллы видны из двух каталогов. Cursor и opencode читают и `.claude/skills`, и `.agents/skills` — видят скиллы дважды; `doctor` предупреждает DUPLICATE-SKILL. В `doctor --tui` клавиша `f` удаляет копию только из каталога, который не нужен ни одной установленной платформе; если нужны все каталоги (claude+codex+cursor), ничего не удаляется и называется, какой платформе нужен каждый.
+- **Вызов:** `/code-plan` — Claude и Cursor, `$code-plan` — Codex. В OpenCode скилл подхватывается агентом по описанию; `/`-вызов в его документации не описан.
+- **Гард для link-установки.** Symlink-записи указывают на эту копию репозитория: добавьте в `.gitignore` целевого проекта `/.agents /.codex /.cursor /.opencode` (по строке) или ставьте с `--copy`.
+
 ## Пакеты
 
 `internal/`: `cli` (диспетчер, разбор флагов на `spf13/pflag`; напрямую импортирует `doctor`, `harness`, `install`, `lint`, `fsys`, `iostreams`, `lockfile`, `platform`, `prompt`, `prompt/tui`); `doctor`, `lint`, `install` опираются на `harness`; `install` ещё на `render` и `hookcfg`; `render` импортирует `lockfile` и `platform`, `hookcfg` — только `platform`; `harness` — `frontmatter`, `fsys`, `lockfile`; листья `platform`, `lockfile`, `fsys`, `frontmatter`, `iostreams`; плюс `hooktest` (тесты хуков). Diff в `doctor --tui` `cli` строит внешней библиотекой `go-udiff`.
