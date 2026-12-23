@@ -66,6 +66,22 @@ func SetBudget(p Prompter, id string, b Budget) {
 	}
 }
 
+type Banner struct {
+	Tagline  string
+	Commands []string
+	Try      string
+}
+
+type Bannerer interface {
+	SetBanner(id string, b Banner)
+}
+
+func SetBanner(p Prompter, id string, b Banner) {
+	if s, ok := p.(Bannerer); ok {
+		s.SetBanner(id, b)
+	}
+}
+
 type Answer struct {
 	Yes, On bool
 }

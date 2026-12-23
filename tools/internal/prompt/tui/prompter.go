@@ -68,6 +68,7 @@ type screen struct {
 	board    *prompt.Board
 	page     *page
 	tree     *treeState
+	banner   *prompt.Banner
 }
 
 type showMsg struct {
@@ -85,6 +86,7 @@ type tuiPrompter struct {
 	crumbs []crumb
 
 	budgets map[string]prompt.Budget
+	banners map[string]prompt.Banner
 	notice  string
 }
 
@@ -141,6 +143,14 @@ func (p *tuiPrompter) SetBudget(id string, b prompt.Budget) {
 	}
 
 	p.budgets[id] = b
+}
+
+func (p *tuiPrompter) SetBanner(id string, b prompt.Banner) {
+	if p.banners == nil {
+		p.banners = map[string]prompt.Banner{}
+	}
+
+	p.banners[id] = b
 }
 
 func (p *tuiPrompter) truncate(id string) {
@@ -268,6 +278,10 @@ func (p *tuiPrompter) multi(
 
 func (p *tuiPrompter) Select(id, title string, opts []prompt.Option, def string) (string, error) {
 	s := &screen{kind: kindSelect, id: id, title: title, opts: opts}
+	if b, ok := p.banners[id]; ok {
+		s.banner = &b
+	}
+
 	for i, o := range opts {
 		if o.Value == def {
 			s.cursor = i

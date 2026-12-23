@@ -14,9 +14,17 @@ const (
 	hubDoctor  = "doctor"
 	hubRemove  = "remove"
 
-	hubTitle        = "as-skill"
-	hubTitleNoCheck = "as-skill — harness checkout not found, install options hidden"
+	hubTitle        = "What do you want to do?"
+	hubTitleNoCheck = "Harness checkout not found, install options hidden"
 )
+
+func hubBanner() prompt.Banner {
+	return prompt.Banner{
+		Tagline:  "Rules, skills, agents and hooks for AI coding tools",
+		Commands: []string{"as-skill --help", "as-skill add [domain|skill]"},
+		Try:      "as-skill add git core",
+	}
+}
 
 func runHub(d Deps) error {
 	p := d.newPrompter()
@@ -26,6 +34,8 @@ func runHub(d Deps) error {
 	hd.hub = true
 	hd.state = &hubState{}
 	hd.Prompter = func() prompt.Prompter { return p }
+
+	prompt.SetBanner(p, "hub", hubBanner())
 
 	for {
 		scr := hubOptions(hd)

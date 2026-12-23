@@ -79,7 +79,7 @@ func TestHubMenuHidesInstallWithoutHarness(t *testing.T) {
 		t.Fatalf("options %v", got)
 	}
 
-	if !strings.Contains(scr.title, "harness checkout not found") {
+	if !strings.Contains(scr.title, "checkout not found") {
 		t.Fatalf("title %q", scr.title)
 	}
 }

@@ -432,7 +432,7 @@ func (a *app) header(crumbs []string) []string {
 
 func (a *app) screenLines() []string {
 	th := a.th
-	lines := a.header(a.crumbLines(a.width()))
+	lines := a.screenHeader()
 
 	s := a.cur
 	if s == nil {
