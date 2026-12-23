@@ -88,6 +88,16 @@ as-skill
 
 A menu opens: install a preset, install domains or skills, run doctor, or remove. The install dialog (also `as-skill add`) asks: project → preset or domains → platforms → mode → confirmation. All commands, flags and modes (`symlink` / `--copy`) are described in [`tools/README.md`](tools/README.md).
 
+![as-skill main menu: install a preset, install domains or skills, doctor, remove](assets/tui-hub.webp)
+
+Picking domains shows what each one brings — agents, skills, hooks — and its token cost at session start:
+
+![Domain picker with the code domain expanded into its agents, skills and hooks](assets/tui-domains.webp)
+
+Any agent or skill can be read before it is installed:
+
+![Browse view showing the code-reviewer agent file next to the list of code domain agents and skills](assets/tui-browse.webp)
+
 ## Platforms
 
 `-a claude|codex|cursor|opencode[,…]|all` (by default autodetected from existing platform directories, otherwise `claude`). The matrix is the output of `as-skill list platforms`:
