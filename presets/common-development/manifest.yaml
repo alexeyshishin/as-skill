@@ -1,0 +1,7 @@
+name: common-development
+description: Common development preset
+domains:
+  - code
+  - git
+  - core
+  - docs
