@@ -77,7 +77,7 @@ Ask where we're publishing (in a content workspace, the platforms are in `CONTEN
 
 **Don't publish it yourself**, even if you have the technical ability to. This is the author's content, not yours.
 
-In a content workspace, once the author says it's published: ask for the link, move the file to `published/<YYYY>/<YYYY-MM-DD>-<slug>.md`, fill `published` and `url`. If the author drops or postpones the post instead — move it to `archive/`.
+In a content workspace, once the author says it's published: ask for the link, move the file to `published/<YYYY>/<YYYY-MM-DD>-<slug>.md`, fill `published` and `url`. If `images/<slug>/` still holds only unpicked variants (`cover-1.png`…), ask which one went out, rename it to `cover.png` and leave only its emoji in `emoji.txt`, then refresh the common list with `content-image`'s `scripts/render.py used <root>`; make sure `images:` lists every published image — from this move on they are references for `content-image`. If the author drops or postpones the post instead — move it to `archive/`.
 
 After publication (if the author wants) — help:
 - generate an announcement for another channel

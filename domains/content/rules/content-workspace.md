@@ -17,7 +17,8 @@ The workspace root is the directory that holds `CONTENT.md`. Look in the current
 ├── ready/               edited and approved, waiting to be published
 ├── published/<YYYY>/    published, by year
 ├── archive/             dropped or postponed, kept
-└── images/<slug>/       the post's images, emoji.txt
+├── images/<slug>/       the post's images, emoji.txt
+└── images/_references/  style references without a post, emoji.txt with all taken emoji
 ```
 
 ## Status is the folder
@@ -42,7 +43,9 @@ Drafting from an idea moves `ideas/<slug>.md` to `drafts/<slug>.md` and replaces
 - `published/`: `published/<YYYY>/<YYYY-MM-DD>-<slug>.md`, the date is the publish date
 - images: `images/<slug>/cover.png` for a title card, `images/<slug>/01.png`, `02.png`… for text pages
 - `images/<slug>/cover-1.png`…`cover-3.png` — title card variants the author hasn't picked from yet; the pick is renamed to `cover.png`
-- `images/<slug>/emoji.txt` — emoji on the post's images, one per line; `content-image` reads it so no emoji repeats across posts
+- `images/<slug>/emoji.txt` — emoji on the post's final images (the picked cover, text pages), one per line; unpicked variants don't count
+- `images/_references/emoji.txt` — every taken emoji in one list, `<emoji> <owner>` per line, in release order (unpublished posts last), so none repeats across posts. `content-image` rebuilds the posts' lines (`scripts/render.py used`); lines for old covers without a post are added by hand and kept
+- `images/_references/` — reference images that belong to no post (Figma exports), added by the author
 - a slug already taken in any folder — add a suffix (`-2`), don't overwrite
 
 ## Frontmatter
@@ -67,6 +70,10 @@ tags: []
 - the body is the post exactly as it will be published, nothing else
 
 Ideas carry only `created: YYYY-MM-DD`; the body is free-form: the thought, links, raw notes.
+
+## Image references
+
+The images of every post in `published/` are style references for new ones, from the moment the post moves there. Nothing is copied or marked: `content-image` reads `images:` of the published posts (`scripts/render.py refs`), plus `images/_references/`. So a post moves to `published/` with its cover picked (`cover.png`) and `images:` filled; unpicked variants (`cover-1.png`…) are not references.
 
 ## CONTENT.md
 

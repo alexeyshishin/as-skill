@@ -45,6 +45,20 @@ Take the author's wording as is. Don't rewrite it and don't invent text. If the 
 - capacity: about 10-12 lines of ~25-30 characters; a line with a 150 px emoji is taller than a plain one, so emoji-heavy text fits fewer lines; longer text is refused — split it into several images
 - handle: `--handle @name`; otherwise the image handle from `CONTENT.md` in a content workspace, passed as `--handle`; otherwise the `CONTENT_IMAGE_HANDLE` environment variable; `--handle ""` turns it off. If none is set, ask the author once and suggest putting the variable into their shell profile
 
+## References
+
+In a content workspace, list the reference images before choosing a heading, a subtitle or an emoji:
+
+```bash
+python3 scripts/render.py refs <workspace-root>
+```
+
+It prints the images of every post in `published/`, newest first, then the hand-made ones in `images/_references/`. The list is built from the folders on each call, so an image becomes a reference the moment its post moves to `published/`; never copy it anywhere. Drafts and unpicked variants are not references.
+
+Open the ones closest to the task (same series or same template, up to 3, newest first) and follow them: heading wording and length, whether there is a subtitle, what kind of emoji. A series keeps its heading (`digest` stays `digest`). References never override `references/tokens.css`, and their emoji stay taken.
+
+A line on stderr names a published post whose cover was never picked, or a listed file that is missing. Pass it to the author and ask which variant went out; don't guess. An empty list — go on without references.
+
 ## Emoji and variants
 
 Two standing rules for every title card.
@@ -55,7 +69,7 @@ Two standing rules for every title card.
 python3 scripts/render.py used <workspace-root> --slug <slug>
 ```
 
-It prints every emoji found in the other posts' text (`drafts/`, `ready/`, `published/`, `archive/`) and in their `images/<slug>/emoji.txt`. A skin-tone or variation-selector form counts as the same emoji. Pick only from what is not listed. `render.py title --workspace <root> --slug <slug>` refuses a taken emoji too. Without a workspace nothing records earlier posts: say the check could not run, ask the author which emoji are taken, and suggest `content-init`.
+It refreshes `images/_references/emoji.txt`, the one list of every taken emoji, and prints it without the current post: `<emoji> <owner>` per line. Owners are the posts (from their `images/<slug>/emoji.txt` and their text in `drafts/`, `ready/`, `published/`, `archive/`) and old covers that have no post here. Post lines are rebuilt on every call, so don't edit them by hand; lines with any other owner are the author's and stay as they are. The order is the release order: old covers first, then posts by publish date, unpublished ones last. Posts released on the same day keep the order they have in the file, so swap those two lines if it is wrong. A skin-tone or variation-selector form counts as the same emoji. Pick only from what is not listed. `render.py title --workspace <root> --slug <slug>` refuses a taken emoji too. Without a workspace nothing records earlier posts: say the check could not run, ask the author which emoji are taken, and suggest `content-init`.
 
 **Always render 3 different variants.** Three title cards with the same heading and subtitle, each with its own emoji that fits the heading: three different pictures, not tones or genders of one emoji, none taken by another post. Show all three and let the author pick; don't pick for them. If the author named an emoji, it is variant 1 when it's free — if another post has it, name that post and offer a fresh one instead; variants 2 and 3 are yours.
 
@@ -76,7 +90,7 @@ python3 scripts/render.py text --file post.txt --handle "@name" -o out/post.png
 Output path in a content workspace (`references/rules/content-workspace.md`), where `<slug>` is the post's slug:
 - title card variants: `images/<slug>/cover-1.png`, `cover-2.png`, `cover-3.png`, straight into the post's folder. When the author picks one, rename it to `images/<slug>/cover.png`, then ask whether to delete the other two — delete only on the author's word
 - text pages: `images/<slug>/01.png`, `02.png`… directly
-- every emoji on a picked or rendered image goes into `images/<slug>/emoji.txt`, one per line, no duplicates. This file is what keeps later posts from reusing the emoji
+- `images/<slug>/emoji.txt` holds only the emoji that stay on the post's images, one per line: the picked cover's, plus those on text pages. Write it after the author picks; the unpicked variants' emoji are free for other posts. Then run `render.py used <workspace-root>` so the common list picks it up
 - if the post's file exists, add the final path to its `images:` list
 
 Without a workspace: ask where to put it; if the author has no preference, use `post-images/<slug>-1.png`, `-2`, `-3` for variants (the pick becomes `post-images/<slug>.png`) and `post-images/<slug>.png` for a text page, in the current directory. Create the folder, don't overwrite an existing file without saying so.
@@ -91,6 +105,7 @@ Open the PNG (Read tool) and look at it before showing it:
 - nothing is clipped, the text does not touch the handle
 - emoji rendered as pictures, not as empty boxes
 - the handle is correct
+- next to the references you opened, it looks like the same channel
 - title cards: all three variants were opened, their emoji differ from each other and none is in the `used` output
 
 Report the file paths and which emoji each variant carries. For variants, ask which one to keep. Otherwise ask whether to adjust the text or make the next image in the series.

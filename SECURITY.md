@@ -7,7 +7,7 @@
 - **Hooks** run by the agent (Claude Code, Codex, Cursor) on session events. They ship with their domain and are active only when registered in the project's `.claude/settings.json`, `.codex/hooks.json` or `.cursor/hooks.json`: by explicit choice in the `as-skill add` dialog, via `/code-init` with consent, or `as-skill hooks enable`. Codex also requires confirming hooks via `/hooks`. The Codex and Cursor adapters are written from docs and untested on real CLIs. All hooks fail open: any internal error is a silent exit 0.
   - `code`: `test-gate.sh` (Stop; may deliberately block finishing a task, at most 2 times per commit), `prettier-format.sh` (PostToolUse; reformats project files).
   - `core`: `memory-bank-load.sh` (SessionStart; reads `.memory-bank/`), `memory-bank-logger.sh` (SessionEnd; see Network).
-- **Skill scripts** run by the model per `SKILL.md`, under the session's normal permissions. The `docs` scripts only read files. `render.py` runs local headless Chrome on a temp HTML page (fonts and icon embedded, no external URLs) and writes one PNG to the `-o` path.
+- **Skill scripts** run by the model per `SKILL.md`, under the session's normal permissions. The `docs` scripts only read files. `render.py` runs local headless Chrome on a temp HTML page (fonts and icon embedded, no external URLs) and writes one PNG to the `-o` path; its `used` command rewrites `images/_references/emoji.txt` in the content workspace.
 
 ## Installer
 

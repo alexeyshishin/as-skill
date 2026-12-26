@@ -57,6 +57,10 @@ INLINE_EMOJI_RE = re.compile(rf'[ \t]*({EMOJI_RE.pattern})')
 BOLD_RE = re.compile(r'\*\*(.+?)\*\*', re.DOTALL)
 EMOJI_MODIFIERS_RE = re.compile(r'[\ufe0f\U0001F3FB-\U0001F3FF]')
 POST_FOLDERS = ('drafts', 'ready', 'published', 'archive')
+REFERENCES_FOLDER = '_references'
+UNRELEASED = '9999-99-99'
+IMAGES_FIELD_RE = re.compile(r'^images:[ \t]*(.*(?:\n[ \t]*-[ \t].*)*)', re.MULTILINE)
+FINAL_IMAGE_RE = re.compile(r'(?:cover|\d+)\.png')
 
 
 FIT_SCRIPT = '''<script>
@@ -162,18 +166,67 @@ def post_body(text):
     return parts[2] if text.startswith('---') and len(parts) == 3 else text
 
 
-def used_emoji(root, slug=None):
-    found = set()
-    for sidecar in (root / 'images').glob('*/emoji.txt'):
-        if sidecar.parent.name != slug:
-            lines = sidecar.read_text(encoding='utf-8').splitlines()
-            found.update(normalize_emoji(line.strip()) for line in lines if line.strip())
+def emoji_lines(path):
+    lines = path.read_text(encoding='utf-8').splitlines() if path.is_file() else []
+    return [line.split(None, 1) for line in lines if line.strip()]
+
+
+def taken_emoji(root):
+    by_post = {}
+    for sidecar in sorted((root / 'images').glob('*/emoji.txt')):
+        if sidecar.parent.name != REFERENCES_FOLDER:
+            by_post.setdefault(sidecar.parent.name, []).extend(line[0] for line in emoji_lines(sidecar))
     for folder in POST_FOLDERS:
-        for post in (root / folder).rglob('*.md'):
-            if post_slug(post) != slug:
-                body = post_body(post.read_text(encoding='utf-8'))
-                found.update(normalize_emoji(match.group(0)) for match in EMOJI_RE.finditer(body))
-    return found
+        for post in sorted((root / folder).rglob('*.md')):
+            body = post_body(post.read_text(encoding='utf-8'))
+            by_post.setdefault(post_slug(post), []).extend(match.group(0) for match in EMOJI_RE.finditer(body))
+    registry = emoji_lines(root / 'images' / REFERENCES_FOLDER / 'emoji.txt')
+    rows = [(line[0], line[1].strip() if len(line) > 1 else '') for line in registry]
+    listed = {owner: place for place, (_, owner) in enumerate(rows)}
+    released = {post_slug(post): post.name[:10] for post in (root / 'published').rglob('*.md')}
+    order = sorted(by_post, key=lambda slug: (released.get(slug, UNRELEASED), listed.get(slug, len(rows)), slug))
+    rows = [row for row in rows if row[1] not in by_post]
+    rows += [(glyph, slug) for slug in order for glyph in by_post[slug]]
+    return list({(normalize_emoji(glyph), owner): (glyph, owner) for glyph, owner in reversed(rows)}.values())[::-1]
+
+
+def write_registry(root, rows):
+    folder = root / 'images' / REFERENCES_FOLDER
+    path = folder / 'emoji.txt'
+    if any(item.is_symlink() for item in (path, folder, folder.parent)):
+        fail(f'{path} goes through a symlink, not writing to it')
+    text = ''.join(f'{glyph} {owner}'.rstrip() + '\n' for glyph, owner in rows)
+    if path.is_file() and path.read_text(encoding='utf-8') == text:
+        return
+    folder.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding='utf-8')
+
+
+def post_images(text):
+    parts = text.split('---', 2)
+    if not text.startswith('---') or len(parts) != 3:
+        return []
+    field = IMAGES_FIELD_RE.search(parts[1])
+    if not field:
+        return []
+    items = re.split(r'[\n,]', field.group(1).strip().strip('[]'))
+    names = (re.sub(r'^\s*-\s+', '', item).strip().strip('\'"') for item in items)
+    return [name for name in names if name]
+
+
+def published_references(root):
+    found, problems = [], []
+    posts = sorted((root / 'published').rglob('*.md'), key=lambda post: post.name, reverse=True)
+    for post in posts:
+        folder = root / 'images' / post_slug(post)
+        listed = [root / name for name in post_images(post.read_text(encoding='utf-8'))]
+        images = listed or sorted(path for path in folder.glob('*.png') if FINAL_IMAGE_RE.fullmatch(path.name))
+        found.extend(path for path in images if path.is_file())
+        problems.extend(f'{post.name}: {path} is listed but missing' for path in images if not path.is_file())
+        if not images and any(folder.glob('cover-*.png')):
+            problems.append(f'{post.name}: published, but no cover variant is picked in {folder}')
+    found.extend(sorted((root / 'images' / REFERENCES_FOLDER).glob('*.png')))
+    return found, problems
 
 
 def require_english(label, value):
@@ -190,8 +243,9 @@ def build_title(args):
         fail('--emoji and --icon are mutually exclusive')
     if args.emoji and args.workspace:
         glyph = args.emoji.strip()
-        if normalize_emoji(glyph) in used_emoji(Path(args.workspace), args.slug):
-            fail(f'emoji {glyph} is already used in another post, pick a different one')
+        for taken, owner in taken_emoji(Path(args.workspace)):
+            if owner != args.slug and normalize_emoji(taken) == normalize_emoji(glyph):
+                fail(f'emoji {glyph} is already used in {owner or "another post"}, pick a different one')
     mark = ''
     line_class = ''
     if args.emoji:
@@ -312,9 +366,12 @@ def parse_args(argv):
     text.add_argument('--handle', help=f'overrides ${HANDLE_ENV}; empty string disables it')
     text.add_argument('-o', '--out', required=True)
 
-    used = sub.add_parser('used', help='list emoji already used in a content workspace')
+    used = sub.add_parser('used', help='refresh images/_references/emoji.txt, the list of all taken emoji, and print it')
     used.add_argument('root', help='content workspace root')
     used.add_argument('--slug', help='the current post, left out of the list')
+
+    refs = sub.add_parser('refs', help='list reference images: every published post\'s images, newest first, then images/_references/')
+    refs.add_argument('root', help='content workspace root')
 
     return parser.parse_args(argv)
 
@@ -322,7 +379,21 @@ def parse_args(argv):
 def main(argv=None):
     args = parse_args(argv)
     if args.kind == 'used':
-        print('\n'.join(sorted(used_emoji(Path(args.root), args.slug))))
+        root = Path(args.root)
+        if not (root / 'CONTENT.md').is_file():
+            fail(f'{root} is not a content workspace: no CONTENT.md')
+        rows = taken_emoji(root)
+        write_registry(root, rows)
+        for glyph, owner in rows:
+            if not args.slug or owner != args.slug:
+                print(f'{glyph} {owner}'.rstrip())
+        return
+    if args.kind == 'refs':
+        found, problems = published_references(Path(args.root))
+        for path in found:
+            print(path)
+        for problem in problems:
+            print(f'render.py: {problem}', file=sys.stderr)
         return
     page = build_title(args) if args.kind == 'title' else build_text(args)
     print(screenshot(page, Path(args.out)))
